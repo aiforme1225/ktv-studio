@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print("=" * 58)
-    print("  KTV 影片製作")
+    print("  KTV-Studio｜KTV 影片製作")
     print(f"  {url}")
     print()
     print("  關閉這個視窗即可停止伺服器。")

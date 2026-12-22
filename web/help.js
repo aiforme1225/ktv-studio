@@ -11,7 +11,7 @@
 import { $$, initTheme, initIconLabels } from '/static/common.js'
 import { getLang, setLang as setUiLang } from '/static/i18n.js'
 
-const TITLES = { zh: '使用說明 — KTV 影片製作', en: 'User Guide — KTV Video Maker' }
+const TITLES = { zh: '使用說明 — KTV-Studio', en: 'User Guide — KTV-Studio' }
 
 /** 說明書內文跟著介面語言。 */
 function showLang () {

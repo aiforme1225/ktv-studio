@@ -66,7 +66,7 @@ export default {
   "套用": "Apply",
   "女": "F",
   "男": "M",
-  "字幕時間軸 — KTV 影片製作": "Lyric timeline — KTV Video Maker",
+  "字幕時間軸 — KTV-Studio": "Lyric timeline — KTV-Studio",
   "存好之後按「套用並重壓」重新做伴奏才聽得到（只重做伴奏，歌詞時間不動）。": "After saving, press “Apply & re-render” to rebuild the backing track and hear it (only the backing track is redone; lyric timing stays).",
   "尚未選取": "Nothing selected",
   "尚未選取（Ctrl＋點選加選、Shift＋拖曳框選）": "Nothing selected (Ctrl+click / Shift+drag)",

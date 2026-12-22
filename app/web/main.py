@@ -43,7 +43,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="KTV 影片製作", docs_url="/api/docs", redoc_url=None,
+app = FastAPI(title="KTV-Studio", docs_url="/api/docs", redoc_url=None,
               lifespan=lifespan)
 # ★只接受本機頁面發出的請求★（2026-10-11）只綁 127.0.0.1 擋不住「你自己的
 #   瀏覽器裡開著的惡意網頁」—— DNS rebinding 與跨站請求都打得進來，

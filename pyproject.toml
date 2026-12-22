@@ -1,6 +1,6 @@
 [project]
 name = "ktv-studio"
-version = "1.0.0"   # ★發 Release 時標籤要一致（v1.0.0）★ ZIP 版更新拿它和最新 Release 比（app/web/updater.py）
+version = "1.0.1"   # ★發 Release 時標籤要一致（v1.0.0）★ ZIP 版更新拿它和最新 Release 比（app/web/updater.py）
 description = "本機離線運行的 KTV 卡拉OK 影片自動產生工具"
 # 程式碼 MIT（LICENSE）；執行時下載的模型、套件等各有授權（THIRD_PARTY_NOTICES.md）
 license = { text = "MIT" }

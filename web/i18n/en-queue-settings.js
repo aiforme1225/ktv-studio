@@ -34,7 +34,7 @@ export default {
   "建議聽 {#}／{#} 行 →": "Check {#}/{#} lines →",
   "成品": "Final video",
   "成品 ✓": "Final video ✓",
-  "批次佇列 — KTV 影片製作": "Batch queue — KTV Video Maker",
+  "批次佇列 — KTV-Studio": "Batch queue — KTV-Studio",
   "拿掉": "Remove",
   "排程：完全序列（同時 {#} 首）· GPU 同時只跑一個子行程": "Scheduling: one at a time ({#} song at once) · only one GPU process at a time",
   "排隊中": "Queued",
@@ -62,7 +62,7 @@ export default {
   "🧹 清除已完成": "🧹 Clear finished",
 
   // ── 使用說明頁（頁首、圖片說明；內文由 help.js 切換）──
-  "使用說明 — KTV 影片製作": "User Guide — KTV Video Maker",
+  "使用說明 — KTV-Studio": "User Guide — KTV-Studio",
   "目錄 Contents": "Contents",
   "字幕時間軸頁：左上歌詞行、右上預覽、下方逐字時間軸 / The lyric timeline: lines top left, preview top right, word blocks along the bottom": "The lyric timeline: lines top left, preview top right, word blocks along the bottom",
   "展開的進階設定 / Advanced settings expanded": "Advanced settings expanded",
@@ -250,7 +250,7 @@ export default {
   "製作中，分頁標題會顯示進度（例如「({#}%)」），切到別的分頁也看得到。": "While working, the tab title shows progress (e.g. “({#}%)”), visible even from other tabs.",
   "製作偏好": "Making preferences",
   "製作頁會先選好這個畫質，那裡改的只算那一次。": "The Make page starts with this quality; changes there apply to that job only.",
-  "設定 — KTV 影片製作": "Settings — KTV Video Maker",
+  "設定 — KTV-Studio": "Settings — KTV-Studio",
   "試播提示音": "Test sound",
   "識別碼 *": "ID *",
   "讀取中…": "Loading…",

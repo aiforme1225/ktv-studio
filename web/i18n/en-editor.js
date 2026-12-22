@@ -281,7 +281,7 @@ export default {
   "模糊（{#}） 內建 {#}": "Blur ({#}) default {#}",
   "模糊（⟦a/⟧）": "Blur (⟦a/⟧)",
   "模糊（⟦a/⟧）⟦b⟧ 內建 {#}⟦/b⟧": "Blur (⟦a/⟧)⟦b⟧ default {#}⟦/b⟧",
-  "樣式設定 — KTV 影片製作": "Style — KTV Video Maker",
+  "樣式設定 — KTV-Studio": "Style — KTV-Studio",
   "樣式設定的區塊目錄": "Style sections",
   "歌名、歌手、詞曲各一個框，拖哪個動哪個。位移：": "Title, artist and credits each have a box — drag the one you want. Offset: ",
   "歌名、歌手、詞曲各一個框，拖哪個動哪個。位移：⟦a⟧正值＝往上、往右⟦/a⟧。": "Title, artist and credits each have a box — drag the one you want. Offset: ⟦a⟧positive = up and right⟦/a⟧.",

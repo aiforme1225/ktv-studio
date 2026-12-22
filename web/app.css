@@ -208,7 +208,10 @@ body::before {
   padding: 10px 20px; background: var(--panel);
   border-bottom: 1px solid var(--line);
 }
-.topbar .brand { font-weight: 600; font-size: 16px; margin-right: 4px; }
+/* 名稱兩行：KTV-Studio（與下載的檔名、GitHub 同名）＋小字說明用途（2026-12-23）。
+   ★兩行合計約 32px，比右邊的按鈕矮★ 頁首不能因此加高（時間軸頁的影片會變小）。 */
+.topbar .brand { font-weight: 600; font-size: 16px; line-height: 1.15; margin-right: 4px; white-space: nowrap; }
+.topbar .brand small { display: block; font-size: 11px; font-weight: 400; line-height: 1.2; color: var(--muted); }
 .topbar nav { display: flex; gap: 4px; }
 .topbar nav a {
   color: var(--muted); text-decoration: none; padding: 6px 12px;
@@ -2628,6 +2631,7 @@ html[lang="en"] .ctl-row .lbl { display: none; }
   .topbar select.lang-select { padding: 0 18px 0 6px; font-size: 12px; background-position: right 4px center; }
   .topbar { gap: 8px 8px; }
   /* 英文的「KTV Video Maker」「User Guide」比中文長，360 寬也要擠得進一排 */
+  .topbar .brand small { font-size: 10px; }
   .topbar .brand { font-size: 14px; margin-right: 0; }
   .topbar .help-link { padding-left: 8px; padding-right: 8px; font-size: 12px; }
 }
