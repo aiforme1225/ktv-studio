@@ -1,0 +1,4 @@
+# Windows 批次檔要以 CRLF 存進 git：GitHub 的下載 ZIP 照 repo 內容給，LF 換行的 .bat 遇到 goto 標籤可能找不到
+*.bat -text
+# 編譯好的套件：一個位元組都不能動（uv.lock 有它的 sha256）
+*.whl binary

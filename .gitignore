@@ -1,0 +1,100 @@
+# ── 敏感資訊（絕不入庫）──
+.env
+.env.local
+*.key
+credentials.*
+config.local.yaml
+
+# ── AI 模型（預估 15–40 GB）──
+# ★整個目錄先全擋，再白名單放行★
+#   不用列舉副檔名。模型權重的副檔名太多（.ckpt .pt .pth .th .bin
+#   .safetensors .onnx .zip …），列舉一定會漏 —— 實測就漏過 Demucs 的
+#   .th（81 MB）與 audio-separator 自動下載的 .yaml／download_checks.json。
+AI模型/*
+!AI模型/models_registry.yaml
+# ★鎖定設定要入庫★ 兩台電腦靠它把模型對齊到同一版（規格書 §6.1）。
+#   雜湊快取（models.cache.json）含本機 mtime，留在 AI模型/* 的黑名單裡。
+!AI模型/models.lock.json
+# ★設定頁「＋ 新增模型」寫的清單也要入庫★（2026-09-24）理由同上：在一台
+#   電腦加的模型，另一台 pull 下來就看得到（權重各自下載）。
+#   模型目錄的快取（separation_catalog.json）是可重抓的網路資料，留在黑名單。
+!AI模型/models_user.yaml
+
+# ── 字型檔（58 MB，SIL OFL 授權可自行下載）──
+# ★沿用 AI模型 的「全擋再白名單」寫法★ 理由相同：字型副檔名不只
+#   .otf（還有 .ttf .ttc .otc .woff2），列舉一定會漏。
+#   規格書要的「字型鎖定」鎖的是版本，不是把二進位檔背進 git 歷史 ——
+#   雜湊與來源記在 字型清單.yaml，比對得出來就等同鎖定。
+字型/*
+!字型/授權說明.md
+!字型/字型清單.yaml
+
+# 世界風景照輪播的照片（2026-10-11）：五組共數百 MB，同字型的做法 ——
+#   來源、授權、sha256 記在 背景/風景清單.yaml（進版控），照片用 scripts/fetch_scenery.py 下載
+背景/風景/
+
+# 沒有 winget 的電腦把 ffmpeg／yt-dlp 直接下載到這裡（2026-10-19，scripts/fetch_ffmpeg.py、fetch_ytdlp.py）
+tools/
+
+# ── 中間產物與成品 ──
+專案工作區/
+輸出/
+logs/
+# 背景樣式的循環短片與縮圖（2026-10-04）—— 程式產生、與歌無關，刪掉會自動重做
+主題/背景快取/
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+# Qwen3-ForcedAligner 的隔離環境 —— 對齊器已於 2026-10-02 移除，這行留著是
+#   因為另一台電腦可能還有這個資料夾（約 5 GB），刪掉之前別讓它被加進版控。
+.venv-qwen-aligner/
+*.egg-info/
+.pytest_cache/
+
+# ── 前端第三方檔（由下載腳本取得）──
+web/vendor/
+
+# ── 使用者素材（與 專案工作區/、輸出/ 同性質，不入庫）──
+# ★歌詞是第三方內容★ 跟成品、工作區一樣屬於「使用者的資料」而不是程式，
+#   而且各人手上的歌詞來源不同，放進 repo 對別台電腦也沒有意義。
+#   註：`黃霄雲_還可以愛嗎.txt` 是 2026-09-04（Phase 2）就已追蹤的測試素材，
+#   已追蹤的檔案不受這條規則影響，要移除得另外 `git rm --cached`。
+歌詞素材/*.txt
+歌詞素材/*.lrc
+歌詞素材/*.srt
+
+# ★評估基準的標注與衍生檔★（MIR-MLPop，見 scripts/benchmark_alignment.py）
+#   理由與上面完全相同：標注內含歌詞，是第三方內容；而且資料集本身標明
+#   **不可商業使用**，更不該混進 repo。腳本會在需要時自己重新下載。
+#   ★不放在 專案工作區/ 底下★ `JobStore.unreadable_dirs()` 只排除
+#   `_下載暫存`，任何其他資料夾都會被當成「讀不到的工作區」報給使用者
+#   —— 那是誤報（它根本不是工作區）。
+評估基準/
+
+# ── Windows / Google Drive ──
+desktop.ini
+Thumbs.db
+*.tmp
+~$*
+
+# 使用者偏好（設定頁寫進來的，屬於這台電腦）
+使用者偏好.yaml
+
+# ── impeccable 前端設計技能（2026-10-16 安裝，只裝 Claude Code）──
+# ★整個技能都不入庫★（2026-10-19 授權檢查）：它是第三方的（pbakaus/impeccable，Apache 2.0），
+#   放在公開 repo 等於再散布，Apache 要求附上它的 LICENSE 與 NOTICE；一般使用者也用不到它。
+#   開發者在自己的電腦安裝（見 agents.md「工作約定」），本機的檔案照樣能用。
+.claude/skills/impeccable/
+.claude/agents/impeccable-*.md
+# 自動設計檢查 hook 寫在這裡；依 Claude Code 慣例屬於「這台電腦」的設定，不入庫
+#   （另一台電腦要的話：/impeccable hooks on）
+.claude/settings.local.json
+
+# 自動更新（ZIP 版）換檔時的暫存資料夾；正常會自己刪掉（app/web/updater.py）
+/.update-*/
+
+# 打包公開版時的工作資料夾（scripts/public_files.py）
+release/

@@ -1,0 +1,4 @@
+# GitHub 專案頁的「Sponsor」按鈕（https://docs.github.com/articles/displaying-a-sponsor-button-in-your-repository）
+# 贊助網址同時寫在 README.md「贊助」與 web/help.html「授權與注意事項」；改帳號三處一起改（scripts/test_sponsor_links.py 會擋）
+ko_fi: aiforme1225                       # 國外贊助：https://ko-fi.com/aiforme1225
+custom: ["https://portaly.cc/aiforme1225/support"] # 台灣贊助：Portaly

@@ -1,0 +1,232 @@
+# 模型清單與下載來源（規格書 §6.1）
+# ★這是 AI模型/ 目錄底下唯一入庫的檔案★，權重一律不入庫。
+#
+# `implemented: false` 的模型執行期會自動降級到同類已實作的模型並發出警告，
+# 不會讓流程中斷（§6.3、§6.4.1）。
+# 三款分離模型全部經 audio-separator 自動下載，不需手動填 URL 與雜湊。
+version: 1
+
+categories:
+  separation:
+    - id: htdemucs
+      display_name: "HTDemucs v4（極速）"
+      filename: "htdemucs.yaml"
+      arch: Demucs
+      backend: pytorch
+      stems: 4                    # bass/drums/other/vocals，需相加為伴奏（§4.4.1）
+      license: "權重 MIT（Meta demucs）；★執行時會載入 diffq 套件（CC BY-NC 4.0，程式本身限非商業）★"
+      sdr_vocals: 9.0
+      measured:                   # RTX 3050 8GB / 5 分 03 秒歌曲
+        separate_s: 32.5
+        peak_allocated_mb: 549
+        peak_device_used_mb: 796
+
+    - id: mel_band_roformer
+      display_name: "Mel-Band RoFormer（平衡，人聲最乾淨）"
+      filename: "vocals_mel_band_roformer.ckpt"
+      arch: MDXC
+      backend: pytorch
+      stems: 2                    # vocals/other，other 直接就是伴奏
+      license: "權重 MIT（作者 Kimberley Jensen，HuggingFace KimberleyJSN/melbandroformer）"
+      sdr_vocals: 12.6
+      measured:
+        separate_s: 58.8
+        peak_allocated_mb: 2017
+        peak_device_used_mb: 3682
+
+    - id: bs_roformer
+      display_name: "BS-RoFormer（旗艦，公開 SDR 最高之一）"
+      filename: "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+      arch: MDXC
+      backend: pytorch
+      stems: 2
+      license: "★權重未明示授權★（作者 viperx，UVR 社群；下載來源 TRvlvr/model_repo 沒有授權檔），商用前請自行確認"
+      sdr_vocals: 12.98
+      measured:                   # RTX 3050 8GB / 5 分 03 秒歌曲（2026-09-04 實測）
+        separate_s: 473.1         # ★是平衡檔的 8 倍★
+        peak_allocated_mb: 1617
+        peak_device_used_mb: 3047 # ★比平衡檔的 3682 還少★
+        leaked_mb: 0
+
+  # ── 聲部判斷（§6.4.15，2026-10-01）─────────────────────────────────────
+  # 合唱歌依聲音判斷男聲／女聲／合唱：把分離好的人聲再拆成男聲軌與女聲軌。
+  # ★兩個都要★ 各自會在不同的歌手身上看錯性別，由下面的聲紋挑出這首歌較準的那個。
+  # ★不是人聲分離模型★ 不會出現在製作頁的「人聲分離」選單裡（那張清單只讀
+  #   separation 這一類）。檔案與分離模型放在同一個資料夾（audio-separator 管）。
+  voice_parts:
+    - id: mf_chorus_sucial
+      display_name: "BS-RoFormer 男女聲分離 Chorus（Sucial）"
+      filename: "model_chorus_bs_roformer_ep_267_sdr_24.1275.ckpt"
+      arch: MDXC
+      backend: pytorch
+      stems: ["male", "female"]
+      license: "★CC BY-NC-SA 4.0（非商業、相同方式分享）★（HuggingFace Sucial/Chorus_Male_Female_BS_Roformer）"
+      measured:                   # RTX 3050 8GB / 4 分 36 秒的人聲軌（2026-10-01）
+        separate_s: 104.3
+        peak_allocated_mb: 1370
+    - id: mf_aufr33
+      display_name: "BS-RoFormer 男女聲分離（aufr33）"
+      filename: "bs_roformer_male_female_by_aufr33_sdr_7.2889.ckpt"
+      arch: MDXC
+      backend: pytorch
+      stems: ["male", "female"]
+      license: "★權重未明示授權★（作者 aufr33，UVR 社群），商用前請自行確認"
+      measured:
+        separate_s: 126.6
+        peak_allocated_mb: 1370
+    # 聲紋（2026-10-01 加入）：判斷「這首歌哪個男女聲分離模型可信」—— 單一模型會在某些
+    #   歌手身上失效（aufr33 把林俊傑整個分到女聲軌），聲紋分群不受那種偏移影響。
+    #   ★HuggingFace 快取，不是檔案★ 第一次用會自動下載（見 models_mgr.is_file_model）
+    - id: wavlm_sv
+      display_name: "WavLM 聲紋（microsoft/wavlm-base-plus-sv）"
+      repo: "microsoft/wavlm-base-plus-sv"
+      backend: transformers
+      license: "★CC BY-SA 3.0★（Microsoft UniSpeech 的官方授權；模型卡沒標）"
+
+  # ── 主唱／和聲分離（§4.4.3，2026-10-10，參考 karaoke-gen）────────────────
+  # 把 S3 的人聲軌再拆成「主唱」與「和聲」：伴奏保留和聲、對齊時只聽主唱，都用它。
+  # ★不是人聲分離模型★ 吃的是人聲軌、不是原曲，不會出現在製作頁的「人聲分離」選單。
+  # 選它是看 audio-separator 內附的評分：karaoke 類裡主唱、伴奏兩項 SDR 都最高。
+  backing:
+    - id: karaoke_gabox
+      display_name: "Mel-Band RoFormer Karaoke（Gabox）"
+      filename: "mel_band_roformer_karaoke_gabox.ckpt"
+      arch: MDXC
+      backend: pytorch
+      stems: ["vocals", "instrumental"]   # vocals＝主唱，其餘＝和聲
+      license: "★權重未明示授權★（作者 Gabox，UVR 社群），商用前請自行確認"
+      sdr_vocals: 8.69
+
+  asr:
+    # ★模型走 HuggingFace 預設快取，不落在本目錄★
+    #   AI模型/ 是中文路徑，而 PyTorch 的 C++ 層在 Windows 用窄字元 fopen，
+    #   中文路徑會拋 Illegal byte sequence（§9.1.7）。S6 的對齊模型也是同樣
+    #   處理方式。本節只做「有哪些模型、選型依據」的登記。
+    - id: whisper_large_v3_turbo
+      display_name: "Whisper large-v3-turbo（極速／平衡檔位預設）"
+      repo: "openai/whisper-large-v3-turbo"
+      params: "809M"
+      backend: transformers        # 非 faster-whisper，見 whisper_asr.py 的說明
+      license: "MIT"
+      languages: [zh, en, ja, ko, auto]
+      implemented: true
+      measured:                    # RTX 3050 8GB / 5 分 03 秒歌曲 / fp16
+        stage_s: 27.4              # 比 FireRedASR-AED 慢 7.7 秒
+        peak_allocated_mb: 1639
+        peak_device_used_mb: 1921  # 比 FireRedASR 省 674 MB
+        leaked_mb: 0
+        lines: 41
+        hallucinations_dropped: 3  # 「作词 李宗盛」×2、「请不吝点赞…」×1
+
+    - id: breeze_asr_26
+      display_name: "Breeze-ASR-26（台語專用，不分檔位強制）"
+      repo: "MediaTek-Research/Breeze-ASR-26"
+      params: "2B（基於 whisper-large-v2）"
+      backend: transformers
+      license: "Apache 2.0"
+      languages: [nan]
+      implemented: true
+      measured:                   # RTX 3050 8GB / 2026-09-12 首次實測
+        stage_s: 60.6             # 5 分 14 秒歌曲；另一首 4 分 01 秒為 74.3s
+        # ★peak_*_mb 尚未量到★ 首次執行耗時 797.8s，其中絕大部分是下載
+        #   模型（2B，基於 whisper-large-v2）；模型進本機後才是上面的數字。
+        #   當時沒有同步量顯存，下次跑台語歌時補上 —— 不寫沒實測的數字。
+      # ★Breeze-ASR-25 ≠ 26★ 25 是台灣華語＋中英夾雜，26 才是台語。
+      #   用 25 處理台語，官方數據 CER 高達 30.71%–76.85%。
+      #
+      # ★2026-09-12 首次端到端實測，順帶抓出一個與模型無關的重大缺陷★
+      #   它對每個 30 秒視窗吐出一個**橫跨整段、不細分**的 segment，
+      #   而 S5-C 的幻覺過濾原本只看長度，把 83% 的正確歌詞當幻覺丟掉
+      #   （詳見 whisper_asr.py 檔頭）。模型本身辨識正確 —— 對照原片
+      #   導唱字幕逐句吻合，台語以國語漢字表記。
+
+    - id: qwen3_asr
+      display_name: "Qwen3-ASR-1.7B（旗艦，辨識最準）"
+      repo: "Qwen/Qwen3-ASR-1.7B-hf"     # ★-hf 版才是 transformers 原生格式★
+      params: "2.04B"
+      backend: transformers              # 5.13+ 原生支援，不需 trust_remote_code
+      license: "Apache 2.0（程式與模型皆是）"
+      languages: [zh, en, ja, ko, auto]
+      implemented: true
+      measured:                    # RTX 3050 8GB / 5 分 03 秒歌曲 / bf16
+        stage_s: 28.4              # 比 FireRedASR 慢 8.7 秒
+        decode_s: 14.7             # 33 段逐段辨識的淨時間
+        rtf: 0.049
+        peak_allocated_mb: 4008
+        peak_device_used_mb: 4305  # 比 FireRedASR 多吃 1710 MB
+        leaked_mb: 0
+        lines: 32
+      # ★三款 ASR 裡辨識最準的★ 實測「獨自關在房間」只有它對
+      #   （FireRedASR 是「光」、Whisper 是「困」）；尾段「擁抱後隨它去吧」
+      #   FireRedASR 錯成「擁抱無罪的翅膀」。代價是慢 8.7 秒、多吃 1.7 GB。
+      # ★不要裝 qwen-asr 套件★ 它把 transformers 釘死在 4.57.6，會打壞
+      #   現有的 Whisper 路徑。詳見 qwen_asr.py 檔頭。
+
+    - id: firered_asr
+      display_name: "FireRedASR-AED（旗艦，華語／歌唱）"
+      repo: "FireRedTeam/FireRedASR-AED-L"
+      params: "1.1B"
+      backend: fireredasr          # 自有架構，非 transformers。見 firered_asr.py
+      license: "Apache 2.0（程式與模型皆是）"
+      languages: [zh]
+      implemented: true
+      measured:                    # RTX 3050 8GB / 5 分 03 秒歌曲 / fp16 / beam=3
+        stage_s: 19.7              # S5 整段（含模型載入），端到端實測
+        decode_s: 9.5              # 33 段逐段辨識的淨時間
+        rtf: 0.031
+        peak_allocated_mb: 2256
+        peak_device_used_mb: 2595
+        leaked_mb: 0
+        lines: 32                  # 同一首歌 Whisper 產出 41 行
+      # ★這個模型不吐時間戳★ 行邊界由能量法切段決定，一段一行。
+      #   官方明載輸入上限 60 秒，超過會幻覺、超過 200 秒直接報錯，
+      #   所以切段不是最佳化而是能用的前提。詳見 firered_asr.py 檔頭。
+
+  alignment:
+    - id: ctc_forced_aligner
+      display_name: "ctc-forced-aligner（平衡檔位預設）"
+      repo: "MahmoudAshraf/mms-300m-1130-forced-aligner"
+      license: "程式 BSD；★預設模型 CC-BY-NC 4.0，僅限非商業★"
+      implemented: true
+      measured:                    # RTX 3050 8GB / 5 分 03 秒歌曲
+        align_s: 15.5
+
+    # ★打點對齊不是另一個模型★（2026-10-02，§6.4.18）底層照樣是 ctc 整首對齊，
+    #   做完停在預覽、等使用者到字幕時間軸頁「🎹 打點模式」打點；逐句打點會依
+    #   打點修正對不上的句子，逐字打點直接採用使用者打的時間。
+    #   不用下載任何東西，所以沒有 repo。
+    - id: tap
+      display_name: "🎹 打點對齊（自己聽歌打點）"
+      license: "—（不需下載；★底層用 ctc-forced-aligner 的 MMS 模型，同樣限非商業★）"
+      implemented: true
+      measured: null
+
+    - id: navi0105_aligner
+      display_name: "LyricAlignment（navi0105，可選，★只限國語★）"
+      params: "Whisper medium 編碼器 ＋ GRU"
+      backend: openai-whisper      # 用它自己的 AlignModel 類別，見 navi_aligner.py
+      license: "權重 CC BY 4.0（Zenodo 10373790）；★原始碼 repo 沒有附授權檔，不抄進本專案★"
+      languages: [zh]              # 台語／其他語言在 resolve_aligner 就降級回 ctc
+      implemented: true
+      # ★權重不走 HF★ 用 scripts/fetch_navi_aligner.py 下載到
+      #   AI模型/歌詞對齊/navi0105/（只抓壓縮檔裡對齊那一半，約 3 GB）。
+      # 國語歌唱專用、訓練時混入伴奏（ASRU 2023，台大）。2026-09-30 依使用者
+      #   要求做成可選，與 ctc 在 MIR-MLPop 國語基準上比較（§6.4.11）。
+      measured:                    # RTX 3050 8GB / 5 分鐘歌 / MIR-MLPop 國語 10 首
+        align_s: 17                # S6 整段（ctc 約 15 秒）
+        peak_allocated_mb: 2770
+        onset_median_ms: 25        # ctc 37
+        within_50ms: 73.4          # ctc 66.1
+        within_200ms: 97.1         # ctc 98.6 —— 錯很大的字比 ctc 稍多
+
+    - id: whisperx
+      display_name: "WhisperX（wav2vec2，極速檔位）"
+      license: "BSD-2（程式）；對齊模型各自授權"
+      implemented: false           # ★未實作，執行期自動降級為 ctc_forced_aligner★
+      measured: null
+
+    - id: mfa
+      display_name: "MFA（旗艦檔位，選配需 conda）"
+      license: "MIT"
+      implemented: false           # 同上，且本來就設計為偵測不到即降級（§6.4.1）
+      measured: null

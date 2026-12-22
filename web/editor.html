@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<!--
+  頁面二之一：樣式設定頁（規格書 §7.3 的區塊 A＋B）
+
+  ╔══════════════════════════════════════════════════════════════════════════╗
+  ║ ★★ 這一頁原本還包含時間軸，2026-09-10 拆出去了 ★★                       ║
+  ║                                                                          ║
+  ║ 舊版「上排 樣式｜預覽、下排 時間軸滿版」一頁到底：拖曳逐字色塊時，       ║
+  ║ 影片預覽早就捲出畫面外，而「邊看邊對」正是對時間唯一的做法。             ║
+  ║ 現在時間軸獨立成 web/timeline.html，那一頁把行清單與預覽並排在第一屏。   ║
+  ║                                                                          ║
+  ║ 兩頁**共用同一支 web/editor.js**，用 <body data-page> 決定要啟用哪一半。 ║
+  ╚══════════════════════════════════════════════════════════════════════════╝
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>樣式設定 — KTV 影片製作</title>
+<!-- ★分頁圖示用 inline SVG，不放實體 favicon.ico★（2026-09-18）
+     瀏覽器每開一個分頁都會自動去要 /favicon.ico，沒有就是一條固定的
+     404 —— 功能沒事，但排查問題時多一層要過濾的雜訊。寫成 data URI
+     之後瀏覽器就不再去要那個路徑，也不必多一個二進位檔進版控。
+     ★`#` 必須寫成 %23★ 在 data URI 裡它是 fragment 的開頭，
+     沒編碼的話顏色會整段失效，圖示變成一個黑方塊。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+</head>
+<body data-page="style">
+<header class="topbar">
+  <span class="brand">KTV 影片製作</span>
+  <nav>
+    <a href="/">製作</a>
+    <!-- data-keep-song：JS 會把目前的 ?song= 接上去，換頁才不會掉回選歌畫面 -->
+    <a href="/editor.html" data-keep-song="/editor.html" aria-current="page">樣式設定</a>
+    <a href="/timeline.html" data-keep-song="/timeline.html">字幕時間軸</a>
+    <a href="/queue.html">批次佇列</a>
+    <a href="/settings.html">設定</a>
+  </nav>
+  <span class="spacer"></span>
+  <!-- 使用說明書（2026-10-23）：跟主題鈕同高，不加高頁首 -->
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" title="使用說明（中文／English）">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+</header>
+
+<!-- 還沒指定 ?song= 或工作區沒有歌詞資料時顯示這裡，不渲染下面的編輯畫面 -->
+<!-- 頁名給螢幕閱讀器（視覺上頁首已經標出目前在哪一頁，2026-10-16 harden） -->
+<h1 class="sr-only">樣式設定</h1>
+<div class="layout" id="pickView" role="main" style="grid-template-columns:minmax(0,1fr)">
+  <section class="card">
+    <h2>選擇要調整樣式的歌</h2>
+    <div class="body">
+      <p class="hint" id="pickHint">請選擇一首已經有歌詞資料的歌。</p>
+      <div class="picked" id="pickList"></div>
+    </div>
+  </section>
+</div>
+
+<div class="editor-wrap hidden" id="editView" role="main">
+
+  <!-- 歌曲標頭 -->
+  <div class="editor-head">
+    <!-- ★歌曲工作台★（2026-10-12，editor-songbar.js）歌名就是換歌選單：按下去列出每首歌的
+         狀態與待確認數，點了直接換過去，不必退回選歌清單。旁邊一組「樣式設定｜字幕時間軸」，
+         data-keep-t：切換時帶著播放位置（&t=秒）。★同一排、不加高★ 時間軸頁的影片大小
+         由剩下的高度決定，這一列多高影片就少多高。 -->
+    <div class="song-switch-wrap">
+      <button type="button" class="song-switch" id="songSwitch" aria-haspopup="listbox"
+              aria-expanded="false" title="換一首歌"><b id="songTitle">—</b><span class="hint"
+              id="songArtist"></span><span class="caret" aria-hidden="true">▾</span></button>
+      <div class="song-menu hidden" id="songMenu"></div>
+    </div>
+    <span class="page-seg" role="group" aria-label="這首歌的兩個工作頁">
+      <a href="/editor.html" data-keep-song="/editor.html" data-keep-t aria-current="page">🎨 樣式設定</a><a
+         href="/timeline.html" data-keep-song="/timeline.html" data-keep-t>⏱ 字幕時間軸</a>
+    </span>
+    <span class="hint" id="draftState"></span>
+    <span class="spacer"></span>
+    <a class="btn" href="/">← 回到製作頁</a>
+  </div>
+
+  <!-- ════════════ 上排：A 樣式調整 ／ B 即時預覽 ════════════ -->
+  <div class="editor-top">
+
+    <!-- 區塊 A：樣式設定區 -->
+    <section class="card">
+      <h2>樣式設定</h2>
+      <div class="body">
+        <!-- ★區塊目錄★（2026-10-12）這一欄有二十幾個設定、五個收合區塊，要找「資訊卡」
+             得一路往下捲。目錄由 editor-secnav.js 依下面的 .sec-h 與 details[data-sec]
+             自動產生（不在這裡手寫清單，加區塊時不會漏）；點了捲到那一區、收合的自動打開。 -->
+        <nav class="sec-nav" id="secNav" aria-label="樣式設定的區塊目錄"></nav>
+        <h3 class="sec-h" data-sec="主題">主題</h3>
+        <div class="themes" id="styleThemes"></div>
+
+        <h3 class="sec-h" data-sec="文字">文字</h3>
+        <div class="style-row">
+          <label class="field"><span>字型</span>
+            <select id="styleFont"></select></label>
+          <label class="field"><span>字級</span>
+            <input type="number" id="styleFontsize" min="20" max="200"></label>
+        </div>
+        <!-- ★這首歌的缺字提醒★（2026-10-09）選的字型裡沒有的字（台語用字最常見），
+             畫面上會被換成別的字型畫。由 editor.js 的 refreshGlyphHint 填 -->
+        <ul class="hint tips warn hidden" id="glyphHint"></ul>
+        <!-- ★匯入字型檔★（2026-09-21 使用者要求）檔案直接存進 `字型/`，
+             之後每一首歌都選得到。★libass 認的是字型檔內部宣告的名字★，
+             所以上傳後會把讀到的字族名顯示出來 —— 那才是選單裡的名字。 -->
+        <!-- ★字型可用性警告★（2026-09-22）cmap 有映射不代表畫得出來：
+             glyph 編號可以指向一個零長度的字形，libass 會**默默留白**。
+             不在匯入時講，使用者會等到影片壓完才發現歌詞缺字。 -->
+        <div class="font-warn hidden" id="fontWarn"></div>
+        <div class="row" style="gap:8px;align-items:center;margin-top:6px">
+          <button type="button" class="btn" id="fontImport">📁 匯入字型檔…</button>
+          <input type="file" id="fontFile" hidden
+                 accept=".ttf,.otf,.ttc,.otc,.woff2">
+          <span class="hint" id="fontImportHint" style="flex:1">
+            支援 .ttf／.otf／.ttc／.woff2，會存進「字型」資料夾供所有歌曲使用。
+          </span>
+        </div>
+        <div class="style-row">
+          <label class="field"><span>文字字距（<output id="oSpacing"></output>px，
+            ＋拉開／−收緊）</span>
+            <input type="range" id="styleSpacing" min="-20" max="60" step="1"></label>
+        </div>
+        <div class="switches">
+          <div><label for="styleBold">粗體</label><input type="checkbox" id="styleBold"></div>
+          <div><label for="styleItalic">斜體</label><input type="checkbox" id="styleItalic"></div>
+          <div><label for="dualLine">雙行顯示</label><input type="checkbox" id="dualLine"></div>
+        </div>
+
+        <!-- 掃過前／後各自一組三色。描邊與陰影要跟著掃字變色是靠 \t() 動畫
+             做到的（ASS 的 Style 行只放得下一組），見 ass/karaoke.py。 -->
+        <h3 class="sec-h" data-sec="顏色">顏色</h3>
+        <div class="color-group">
+          <b>未唱（掃過前）</b>
+          <div class="color-grid">
+            <label class="cfield"><span>字色</span>
+              <span class="cpick"><input type="color" id="cUnsung"><input type="text" id="hUnsung" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            <label class="cfield"><span>描邊色</span>
+              <span class="cpick"><input type="color" id="cOutline"><input type="text" id="hOutline" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            <label class="cfield"><span>陰影色</span>
+              <span class="cpick"><input type="color" id="cShadow"><input type="text" id="hShadow" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+          </div>
+        </div>
+        <div class="color-group">
+          <b>已唱（掃過後）</b>
+          <span class="hint" style="font-weight:normal">
+            —— 沒標聲部的歌用這組；標了男／女／合唱的行改用下方「聲部樣式」。
+          </span>
+          <div class="color-grid">
+            <label class="cfield"><span>字色</span>
+              <span class="cpick"><input type="color" id="cSung"><input type="text" id="hSung" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            <label class="cfield"><span>描邊色</span>
+              <span class="cpick"><input type="color" id="cOutlineSung"><input type="text" id="hOutlineSung" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            <label class="cfield"><span>陰影色<small>（暫不支援）</small></span>
+              <span class="cpick"><input type="color" id="cShadowSung" disabled><input type="text" id="hShadowSung" maxlength="7" autocomplete="off" spellcheck="false" disabled></span></label>
+          </div>
+          <ul class="hint tips">
+            <li><b>描邊色</b>與「未唱」不同時，會跟著掃字一起換色。</li>
+            <li><b>陰影色</b>暫時只能整行同一色。</li>
+          </ul>
+        </div>
+
+        <h3 class="sec-h" data-sec="外觀與位置">外觀與位置</h3>
+        <!-- ★下一句歌詞出現時機★（2026-09-21 使用者要求）
+             比例愈小＝下一句愈早出現。只在雙行顯示、且兩句間隔很短時
+             才用得到 —— 間隔夠長的話下一句本來就照自己的時間進場。 -->
+        <label class="field"><span>下一句出現時機：上一句唱到
+          <output id="oNextLine"></output>%</span>
+          <input type="range" id="styleNextLine" min="20" max="80" step="5"></label>
+        <p class="hint" style="margin:-2px 0 6px">
+          上一句唱到這個比例時，下一句先出現。<b>越小越早</b>，內建 30%。
+        </p>
+
+        <label class="field"><span>描邊粗細（<output id="oOutline"></output>px）</span>
+          <input type="range" id="styleOutline" min="0" max="8" step="0.5"></label>
+        <label class="field"><span>陰影距離（<output id="oShadow"></output>px）</span>
+          <input type="range" id="styleShadow" min="0" max="8" step="0.5"></label>
+        <label class="field"><span>模糊（<output id="oBlur"></output>）</span>
+          <input type="range" id="styleBlur" min="0" max="10" step="0.5"></label>
+
+        <div class="style-row">
+          <label class="field"><span>垂直位置（畫面下緣，px）</span>
+            <input type="number" id="marginV" min="0" max="900"></label>
+          <label class="field"><span>左右邊界（px）</span>
+            <input type="number" id="marginH" min="0" max="600"></label>
+        </div>
+        <label class="field"><span>雙行行距（px）</span>
+          <input type="number" id="lineGap" min="0" max="400"></label>
+        <p class="hint" id="lineGapHint"></p>
+
+        <!-- ★在預覽畫面上直接拖歌詞行★（2026-09-19 使用者要求）
+             上面三個數字是**兩行共用**的，改任何一個兩行都會一起動。
+             使用者要的是「這一行再往左一點就好」—— 那是共用參數做不到的。
+             ★A／B 是「上下兩個位置」，不是「第一句／第二句」★
+             歌詞會輪流用這兩個槽位，所以調的是位置、不是某一句歌詞。 -->
+        <label class="chk" style="margin-top:8px">
+          <input type="checkbox" id="lyricDragOn">
+          <span>在預覽畫面上拖曳歌詞位置</span></label>
+        <div id="lyricDragBox" class="hidden">
+          <ul class="hint tips" style="margin:6px 0">
+            <li><b>直接拖</b>：兩行一起上下移動（改上面的垂直位置／行距）。</li>
+            <li><b>Alt＋拖</b>：只動這一行，可左右移動（寫進下方位移）。</li>
+            <li>位移：<b>正值＝往上、往右</b>。</li>
+            <li>開著時，模糊框改拖 <b>①</b> 標籤移動、拖四角縮放。</li>
+            <li>對齊方式：<span id="lyricAlignHint">—</span>。</li>
+          </ul>
+          <div class="style-row">
+            <label class="field"><span>上行 X 位移（＋往右）</span>
+              <input type="number" id="lineADx" min="-600" max="600" step="2"></label>
+            <label class="field"><span>上行 Y 位移（＋往上）</span>
+              <input type="number" id="lineADy" min="-600" max="600" step="2"></label>
+          </div>
+          <div class="style-row">
+            <label class="field"><span>下行 X 位移（＋往右）</span>
+              <input type="number" id="lineBDx" min="-600" max="600" step="2"></label>
+            <label class="field"><span>下行 Y 位移（＋往上）</span>
+              <input type="number" id="lineBDy" min="-600" max="600" step="2"></label>
+          </div>
+          <div class="row" style="gap:6px;margin-top:6px">
+            <button type="button" class="btn" id="lineResetA">重設上行位移</button>
+            <button type="button" class="btn" id="lineResetB">重設下行位移</button>
+            <button type="button" class="btn" id="lineResetBoth">兩行位移都重設</button>
+          </div>
+          <p class="hint" style="margin:6px 0 0">
+            只把四個位移歸零；垂直位置／邊界／行距請用「重設為主題預設值」。
+          </p>
+        </div>
+
+        <details data-sec="聲部">
+          <summary class="sec-fold"><b>聲部樣式</b><span class="sf-note">覆寫：只對標了男聲／女聲／合唱的行生效</span></summary>
+          <div class="singer-grid" id="singerStyles"></div>
+        </details>
+
+        <!-- 前奏資訊卡（§8.4）。★整組都隨主題走★ 位置與文字樣式放同一個
+             區塊，才不會又出現「有些隨主題、有些不隨」的混淆。
+             「要不要顯示」的開關仍在製作頁。-->
+        <!-- ★原片字幕模糊化★（2026-09-18 使用者要求從製作頁移過來）
+             很多 MV 把歌詞燒死在畫面上，那層字永遠不變色，跟卡拉OK 字幕
+             疊在一起看起來就像掃字壞掉。這一區負責把它糊掉。
+             ★這一區改的是 S8 重壓階段的參數，不是字幕本身★ 但**看不看得到
+             即時差別要分兩種底片**（2026-09-20 修正原本一竿子打翻的說法）：
+             「停在預覽」的底片不含模糊，前端用 backdrop-filter 即時近似，
+             調了馬上看得到；壓過成品的底片是從 gblur 之後分岔的，模糊已經
+             烘進去，必須按「套用並重壓」。 -->
+        <details data-sec="原片模糊">
+          <summary class="sec-fold"><b>原片字幕模糊化</b><span class="sf-note">遮掉原片燒死的字</span></summary>
+          <div style="padding:8px 0 2px">
+            <label class="field"><span>處理方式</span>
+              <select id="hsMode">
+                <option value="keep">原樣保留（原片沒有燒死字幕時選這個）</option>
+                <option value="band">模糊字幕帶（多數 MV 建議）</option>
+                <option value="region">模糊指定區域（字不在底部時用這個）</option>
+                <option value="full">整格模糊（傳統 KTV 那種朦朧背景）</option>
+              </select></label>
+
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>模糊範圍（畫面底部往上 %）</span>
+                <input type="number" id="hsBand" min="5" max="100" step="5"></label>
+              <label class="field"><span>模糊強度（1080p 基準）</span>
+                <input type="number" id="hsSigma" min="1" max="100" step="1"></label>
+              <label class="field"><span>羽化（佔框邊長 %）</span>
+                <input type="number" id="hsFeather" min="0" max="90" step="5"></label>
+            </div>
+            <ul class="hint tips" style="margin-top:6px">
+              <li><b>模糊範圍</b>：只用於「模糊字幕帶」。新式 MV 30 就夠，老 KTV 帶約要 55–60。</li>
+              <li><b>模糊強度</b>：糊不掉就加大（老帶子 35–45）。</li>
+              <li><b>羽化</b>：邊緣漸層，不要設 0（會出現硬邊）。</li>
+              <li>字不在底部（例如直排在左側）→ 改用「模糊指定區域」。</li>
+              <li>三個都填 0 ＝ 內建值（30／24／40）。</li>
+            </ul>
+
+            <!-- ★「模糊指定區域」的框清單★（2026-09-19 使用者要求）
+                 底部橫帶假設了「原片的字在底部、橫著排」。實測林俊傑
+                 〈可惜沒如果〉官方 MV 把歌詞**直排在畫面左側**（x 200–280，
+                 垂直置中），橫帶怎麼調都碰不到；而整格模糊又會把整支有劇情
+                 的 MV 糊掉。
+                 ★主要入口是「在預覽畫面上直接拖」★ 下面的數字欄是微調用的
+                 —— 「框該畫多大」只有看著畫面才知道，光填數字等於瞎猜。 -->
+            <div id="hsRegionBox" class="hidden" style="margin-top:10px">
+              <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+                <span class="hint">快捷加一塊：</span>
+                <button type="button" class="btn" data-hspreset="left">左側直排</button>
+                <button type="button" class="btn" data-hspreset="right">右側直排</button>
+                <button type="button" class="btn" data-hspreset="bottom">底部橫帶</button>
+                <button type="button" class="btn" data-hspreset="top">上方橫帶</button>
+                <button type="button" class="btn" id="hsClearRegions">全部清空</button>
+              </div>
+              <div id="hsRegionList" style="margin-top:8px"></div>
+              <ul class="hint tips" style="margin-top:6px">
+                <li>在右邊預覽上<b>拖曳畫框</b>；框內拖＝移動、四角＝縮放。</li>
+                <li>刪除：選中後按 <b>Delete</b>，或在框上按<b>右鍵</b>。</li>
+                <li>框內<b>虛線</b>＝完全模糊的範圍，字要落在虛線內。</li>
+                <li><b>時段</b>：只在那段時間模糊（例如中途跳出的字卡）；空白＝整首，⏱ 填入預覽目前的時間。</li>
+              </ul>
+            </div>
+
+            <p class="hint warn" style="margin-top:6px">
+              ⚠ 右邊預覽是即時模擬，成品要按<b>「套用並重壓」</b>才會套用（約 90 秒，不重跑 AI）。
+            </p>
+          </div>
+        </details>
+
+        <!-- ★背景樣式與封面卡★（2026-10-04 使用者要求，13 款＋是否顯示封面）
+             與製作頁第 9 區改的是同一組 spec 欄位（background／show_cover）。
+             ★只有純音訊來源才有★ 有畫面的來源一律用原片，這一區整個藏起來
+             （editor.js 看 /api/jobs 的 audio_only）。
+             ★點卡片，右邊預覽馬上換★（2026-10-05 使用者要求）純音訊來源的預覽底片
+             本來就只有背景，所以先換上這款的代表畫面、幾秒後換成整首的動態底片
+             （editor.js 的 updateBgPreview）。成品仍要按「套用並重壓」／「產生成品」。
+             自訂圖片或影片沒有這一步，要回製作頁選檔、重壓才看得到。 -->
+        <details id="bgSection" class="hidden" data-sec="背景">
+          <summary class="sec-fold"><b>背景</b><span class="sf-note">純音訊來源：動態與靜態樣式、專輯封面</span></summary>
+          <div style="padding:8px 0 2px">
+            <!-- 「顯示專輯封面」放在最上面，與製作頁一致（2026-10-04 使用者要求） -->
+            <label class="field" style="display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="edShowCover" style="flex:none">
+              <span style="font-size:13px;color:inherit"><b>顯示專輯封面</b>（畫面中間的正方形封面）</span></label>
+            <p class="hint" id="edBgCustomNote" style="margin:2px 0 10px"></p>
+            <!-- 背景配色（2026-10-04，與製作頁同一個選擇器，見 common.js initPalettePicker） -->
+            <div class="bg-palette">
+              <div class="bg-group-title">背景配色</div>
+              <div id="edBgPalette"></div>
+              <p class="hint" id="edBgPaletteHint" style="margin:6px 0 0"></p>
+            </div>
+            <div class="bg-picker bg-scroll" id="edBackground">
+              <div class="bg-group-title">動態<span class="hint" style="font-weight:400">　滑鼠移到卡片上可以看動態效果</span></div>
+              <div class="bg-grid" id="edBgDynamic"></div>
+              <div class="bg-group-title">世界風景照<span class="hint" style="font-weight:400">　每張 10 秒輪播，五大洲＋台灣，六組照片互不重複（公有領域／CC0，可公開上傳）</span></div>
+              <div class="bg-grid" id="edBgScenery"></div>
+              <div class="bg-group-title">靜態</div>
+              <div class="bg-grid" id="edBgStatic"></div>
+            </div>
+            <!-- 背景即時預覽的狀態（產生中／已換上／失敗），見 updateBgPreview -->
+            <p class="hint" id="edBgLiveNote" style="margin-top:6px"></p>
+            <ul class="hint tips warn" style="margin-top:6px">
+              <li>點卡片可預覽；成品要按<b>「套用並重壓」</b>才會換。</li>
+              <li>不勾「顯示專輯封面」：畫面完全不出現封面，取自封面的背景改用內建背景。</li>
+            </ul>
+          </div>
+        </details>
+
+        <details data-sec="資訊卡">
+          <summary class="sec-fold"><b>前奏資訊卡</b><span class="sf-note">位置、時間與每行樣式</span></summary>
+          <div style="padding:8px 0 2px">
+
+            <!-- ★顯示開關★（2026-09-18 使用者要求）與製作頁第 8 區改的是
+                 同一個 spec 欄位 `infocard`。放在區塊最上面，取消勾選時
+                 底下整組會一起變灰 —— 不必猜「關掉之後這些還算不算數」。 -->
+            <label class="field" style="display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="icShow" style="flex:none">
+              <span style="font-size:13px;color:inherit"><b>顯示前奏資訊卡</b>（歌名／歌手／詞曲，只在前奏出現）</span></label>
+
+            <!-- ★卡片文字屬於「這首歌」，不屬於主題★（2026-09-22 使用者要求）
+                 歌名與歌手原本只能吃 S5 查到的結果，查錯或想改寫法（例如
+                 想寫「周杰倫 Jay Chou」）就沒辦法。這四格直接改
+                 `lyrics.json` 的 song，換主題、或把同一個主題套到別首歌
+                 都不受影響 —— 主題若帶著歌名跑，那才是真的會嚇到人。 -->
+            <b class="hint" style="display:block;margin:2px 0 6px">卡片文字（這首歌自己的資料，不隨主題走）</b>
+            <div class="style-row">
+              <label class="field"><span>歌名</span>
+                <input type="text" id="icTextTitle" autocomplete="off" spellcheck="false" placeholder="（空白＝不顯示這一行）"></label>
+              <label class="field"><span>歌手</span>
+                <input type="text" id="icTextArtist" autocomplete="off" spellcheck="false" placeholder="（空白＝不顯示這一行）"></label>
+            </div>
+            <div class="style-row" style="margin-top:6px">
+              <label class="field"><span>作詞</span>
+                <input type="text" id="icTextLyricist" autocomplete="off" spellcheck="false" placeholder="（查不到是常態）"></label>
+              <label class="field"><span>作曲</span>
+                <input type="text" id="icTextComposer" autocomplete="off" spellcheck="false" placeholder="（查不到是常態）"></label>
+            </div>
+            <p class="hint" style="margin:6px 0 12px">
+              只存在這首歌，不寫進主題。作詞、作曲都空白時，第三行自動隱藏。
+            </p>
+
+            <!-- ── 卡片位置 ─────────────────────────────────────────── -->
+            <b class="hint" style="display:block;margin-bottom:6px">卡片位置</b>
+            <div class="style-row">
+              <label class="field"><span>快捷位置</span>
+                <select id="infocardPos">
+                  <option value="bottom">下方（預設）</option>
+                  <option value="middle">置中</option>
+                  <option value="top">上方</option>
+                  <option value="top_left">左上角</option>
+                  <option value="top_right">右上角</option>
+                </select></label>
+              <label class="field"><span>行高倍率</span>
+                <input type="number" id="icLineGap" min="0.5" max="4" step="0.05"></label>
+            </div>
+            <label class="field" style="margin-top:8px;display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="icManualPos" style="flex:none">
+              <span style="font-size:13px;color:inherit">自訂座標（勾了就改用下面的對齊點與 X／Y）</span></label>
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>對齊點</span>
+                <select id="icAlign">
+                  <option value="7">左上</option><option value="8">上方置中</option><option value="9">右上</option>
+                  <option value="4">左中</option><option value="5">正中央</option><option value="6">右中</option>
+                  <option value="1">左下</option><option value="2">下方置中</option><option value="3">右下</option>
+                </select></label>
+              <label class="field"><span>X（0–1920）</span>
+                <input type="number" id="icX" min="0" max="1920"></label>
+              <label class="field"><span>Y（0–1080）</span>
+                <input type="number" id="icY" min="0" max="1080"></label>
+            </div>
+            <ul class="hint tips" style="margin-top:6px">
+              <li><b>對齊點</b>：X／Y 對準卡片的哪個位置。</li>
+              <li><b>行高倍率</b>：行距＝字級 × 倍率。太擠調大（1.4），太鬆調小（1.1）。</li>
+            </ul>
+
+            <!-- ── 出現時間 ─────────────────────────────────────────── -->
+            <b class="hint" style="display:block;margin:14px 0 6px">出現時間</b>
+            <div class="style-row">
+              <label class="field"><span>前奏開始後多久出現（毫秒）</span>
+                <input type="number" id="icLeadIn" min="0" max="20000" step="100"></label>
+              <!-- ★上限不能是 20 秒★（2026-09-19）實測〈可惜沒如果〉官方 MV
+                   前奏 3 分 34 秒，資訊卡卻只顯示 6 秒就消失，接下來兩分半
+                   畫面上什麼提示都沒有 —— 點了歌的人不知道還要等多久、
+                   也不確定點對沒。後端本來就是 min(前奏可用長度, 這個值)，
+                   設得比前奏長就等於「顯示到倒數開始前」，是前端擋住了。 -->
+              <label class="field"><span>最長顯示（毫秒）</span>
+                <input type="number" id="icMaxMs" min="0" max="600000" step="100"></label>
+              <label class="field"><span>&nbsp;</span>
+                <button type="button" class="btn" id="icFillIntro">撐滿前奏</button></label>
+              <label class="field"><span>淡入／淡出（毫秒）</span>
+                <input type="number" id="icFadeMs" min="0" max="20000" step="100"></label>
+            </div>
+            <ul class="hint tips" style="margin-top:6px">
+              <li>填 0 ＝ 內建值（800／6000／1500 毫秒）。</li>
+              <li>倒數燈亮起前一定會收掉；前奏太短（不到 2.5 秒）就不顯示。</li>
+              <li>前奏很長的歌，按<b>「撐滿前奏」</b>讓資訊卡一直顯示到倒數前。<span id="icIntroHint"></span></li>
+            </ul>
+            <!-- ★前奏太短也照樣顯示★（2026-10-12 使用者要求）〈BIRDS OF A FEATHER〉前奏 3.8 秒，
+                 扣掉倒數燈不到 2.5 秒，資訊卡就不出現。勾了改成從開頭顯示「最長顯示」那麼久，
+                 會跟歌詞同時出現 —— 所以建議放左上／右上角。前奏夠長時照舊在倒數前收掉。 -->
+            <label class="field" style="margin-top:8px;display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="icAlways" style="flex:none">
+              <span style="font-size:13px;color:inherit">前奏太短也照樣顯示（會跟歌詞同時出現，建議快捷位置選「左上角」或「右上角」）</span></label>
+
+            <!-- ── 三行共用 ─────────────────────────────────────────── -->
+            <b class="hint" style="display:block;margin:14px 0 6px">三行共用</b>
+            <div class="style-row">
+              <label class="field"><span>字型</span>
+                <select id="infocardFont"></select></label>
+              <label class="field"><span>基準字級（0＝跟著歌詞字級）</span>
+                <input type="number" id="infocardFontsize" min="0" max="400"></label>
+            </div>
+            <label class="field" style="margin-top:6px">
+              <span>文字字距（<output id="oIcSpacing"></output>px，＋拉開／−收緊；內建 <b>0</b>）</span>
+              <input type="range" id="icSpacing" min="-20" max="60" step="1"></label>
+            <!-- ★「調了沒反應」多半是被每行自己的值蓋過★（2026-09-22 使用者回報）
+                 下面每一行都有自己的字距滑桿，只要不是 0 就優先於這裡；
+                 面板上看不出這層關係，使用者只會覺得這個滑桿壞了。 -->
+            <p class="hint hidden" id="icSpacingNote" style="margin:4px 0 0"></p>
+            <div class="color-grid" style="margin-top:8px">
+              <label class="cfield"><span>文字顏色</span>
+                <span class="cpick"><input type="color" id="cInfocard"><input type="text" id="hInfocard" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            </div>
+            <!-- ★外框粗細與外框顏色放同一列★（2026-10-05 使用者要求）
+                 粗細原本叫「描邊」、擠在字型那一列，顏色則只有每行各自能指定 ——
+                 要三行一起換外框色得勾三次、填三次。名稱改成與下面每行一致的
+                 「外框」，兩個欄位並排，一眼看得出是同一組。
+                 退法與每行相同：每行自己的值 → 這裡 → 歌詞的描邊。 -->
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>外框粗細（−1＝跟著歌詞）</span>
+                <input type="number" id="icOutline" min="-1" max="20" step="0.5"></label>
+              <label class="field"><span>外框顏色（不勾＝跟著歌詞的描邊色）</span>
+                <span class="cpick">
+                  <input type="checkbox" id="icOColorOn" style="flex:none" title="勾起來才用右邊這個顏色">
+                  <input type="color" id="cInfocardO"><input type="text" id="hInfocardO" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            </div>
+            <label class="field" style="margin-top:8px;display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="icShowCredits" style="flex:none">
+              <span style="font-size:13px;color:inherit">顯示「詞：／曲：」那一行（查不到詞曲時本來就不會出現）</span></label>
+            <!-- ★名字長的時候一行會擠爆★（2026-09-22 使用者要求）
+                 拆成兩行比縮字級好看。只有一邊有值時仍然只會有一行 ——
+                 硬湊出一行空的只會讓卡片看起來壞掉。 -->
+            <label class="field" style="margin-top:6px">
+              <span>詞曲排版</span>
+              <select id="icCreditsLines">
+                <option value="1">一行（詞：○○○　曲：○○○）</option>
+                <option value="2">兩行（詞、曲各一行）</option>
+              </select></label>
+            <p class="hint" style="margin:4px 0 0">
+              拆成兩行時，第二行沿用「詞曲」的樣式與位移，拖曳時兩行一起動。
+            </p>
+
+            <!-- ── 每行各自調整 ─────────────────────────────────────── -->
+            <!-- ★每行一個 Dialogue 事件才做得到這件事★ `\pos` 是逐事件生效的，
+                 原本整張卡是一個事件、用 \N 分行，那個結構下無論如何都
+                 沒辦法讓歌名與歌手各自定位。見規格書 §8.4。 -->
+            <!-- ★在畫面上直接拖★（2026-09-22 使用者要求）與歌詞橫帶同一套
+                 做法，差別是這裡三行各自獨立、沒有「連動」那種模式 ——
+                 資訊卡本來就是三個獨立的 Dialogue 事件。 -->
+            <label class="chk" style="margin-top:10px">
+              <input type="checkbox" id="icDragOn">
+              <span>在預覽畫面上拖曳資訊卡位置</span></label>
+            <div id="icDragBox" class="hidden">
+              <ul class="hint tips" style="margin:6px 0">
+                <li>歌名、歌手、詞曲各一個框，拖哪個動哪個。位移：<b>正值＝往上、往右</b>。</li>
+                <li>整張卡一起移動 → 改上面的「自訂座標」。</li>
+                <li>資訊卡沒顯示時（例如前奏太短）不會出現框。</li>
+              </ul>
+            </div>
+
+            <b class="hint" style="display:block;margin:14px 0 6px">每行各自調整</b>
+            <div style="display:grid;gap:8px">
+
+              <div class="singer-block">
+                <b>歌名（第一行）</b>
+                <div class="style-row">
+                  <label class="field"><span>字型</span>
+                    <select id="icTitleFont"></select></label>
+                  <label class="field"><span>字級（0＝基準 ×1.15）</span>
+                    <input type="number" id="icTitleFontsize" min="0" max="400"></label>
+                </div>
+                <div class="style-row">
+                  <label class="field"><span>水平位移（＋往右）</span>
+                    <input type="number" id="icTitleDx" min="-960" max="960" step="5"></label>
+                  <label class="field"><span>垂直位移（＋往上）</span>
+                    <input type="number" id="icTitleDy" min="-540" max="540" step="5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center">
+                  <input type="checkbox" id="icTitleColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定顏色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcTitle"><input type="text" id="hIcTitle" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+                <!-- ★每行各自的字距／粗斜體／外框★（2026-09-22 使用者要求）
+                     一律「0／−1／不勾 ＝ 跟著上一層」，與上面的字型字級顏色
+                     同一套規則 —— 每個欄位各自一套退法，使用者要重學三次。 -->
+                <label class="field" style="margin-top:6px">
+                  <span>字距（<output id="oTitleSpacing"></output>px，0＝跟著「三行共用」）</span>
+                  <input type="range" id="icTitleSpacing" min="-20" max="60" step="1"></label>
+                <div class="style-row" style="margin-top:6px">
+                  <label class="field"><span>粗體</span>
+                    <select id="icTitleBold">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">粗體</option>
+                      <option value="0">不要粗體</option>
+                    </select></label>
+                  <label class="field"><span>斜體</span>
+                    <select id="icTitleItalic">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">斜體</option>
+                      <option value="0">不要斜體</option>
+                    </select></label>
+                  <label class="field"><span>外框粗細（−1＝跟著上面）</span>
+                    <input type="number" id="icTitleOutline" min="-1" max="20" step="0.5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                  <input type="checkbox" id="icTitleOColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定外框色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcTitleO"><input type="text" id="hIcTitleO" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              </div>
+
+              <div class="singer-block">
+                <b>歌手（第二行）</b>
+                <div class="style-row">
+                  <label class="field"><span>字型</span>
+                    <select id="icArtistFont"></select></label>
+                  <label class="field"><span>字級（0＝基準 ×0.85）</span>
+                    <input type="number" id="icArtistFontsize" min="0" max="400"></label>
+                </div>
+                <div class="style-row">
+                  <label class="field"><span>水平位移（＋往右）</span>
+                    <input type="number" id="icArtistDx" min="-960" max="960" step="5"></label>
+                  <label class="field"><span>垂直位移（＋往上）</span>
+                    <input type="number" id="icArtistDy" min="-540" max="540" step="5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center">
+                  <input type="checkbox" id="icArtistColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定顏色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcArtist"><input type="text" id="hIcArtist" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+                <!-- ★每行各自的字距／粗斜體／外框★（2026-09-22 使用者要求）
+                     一律「0／−1／不勾 ＝ 跟著上一層」，與上面的字型字級顏色
+                     同一套規則 —— 每個欄位各自一套退法，使用者要重學三次。 -->
+                <label class="field" style="margin-top:6px">
+                  <span>字距（<output id="oArtistSpacing"></output>px，0＝跟著「三行共用」）</span>
+                  <input type="range" id="icArtistSpacing" min="-20" max="60" step="1"></label>
+                <div class="style-row" style="margin-top:6px">
+                  <label class="field"><span>粗體</span>
+                    <select id="icArtistBold">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">粗體</option>
+                      <option value="0">不要粗體</option>
+                    </select></label>
+                  <label class="field"><span>斜體</span>
+                    <select id="icArtistItalic">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">斜體</option>
+                      <option value="0">不要斜體</option>
+                    </select></label>
+                  <label class="field"><span>外框粗細（−1＝跟著上面）</span>
+                    <input type="number" id="icArtistOutline" min="-1" max="20" step="0.5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                  <input type="checkbox" id="icArtistOColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定外框色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcArtistO"><input type="text" id="hIcArtistO" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              </div>
+
+              <div class="singer-block">
+                <b>詞曲（第三行，查得到才出現）</b>
+                <div class="style-row">
+                  <label class="field"><span>字型</span>
+                    <select id="icCreditsFont"></select></label>
+                  <label class="field"><span>字級（0＝基準 ×0.62）</span>
+                    <input type="number" id="icCreditsFontsize" min="0" max="400"></label>
+                </div>
+                <div class="style-row">
+                  <label class="field"><span>水平位移（＋往右）</span>
+                    <input type="number" id="icCreditsDx" min="-960" max="960" step="5"></label>
+                  <label class="field"><span>垂直位移（＋往上）</span>
+                    <input type="number" id="icCreditsDy" min="-540" max="540" step="5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center">
+                  <input type="checkbox" id="icCreditsColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定顏色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcCredits"><input type="text" id="hIcCredits" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+                <!-- ★每行各自的字距／粗斜體／外框★（2026-09-22 使用者要求）
+                     一律「0／−1／不勾 ＝ 跟著上一層」，與上面的字型字級顏色
+                     同一套規則 —— 每個欄位各自一套退法，使用者要重學三次。 -->
+                <label class="field" style="margin-top:6px">
+                  <span>字距（<output id="oCreditsSpacing"></output>px，0＝跟著「三行共用」）</span>
+                  <input type="range" id="icCreditsSpacing" min="-20" max="60" step="1"></label>
+                <div class="style-row" style="margin-top:6px">
+                  <label class="field"><span>粗體</span>
+                    <select id="icCreditsBold">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">粗體</option>
+                      <option value="0">不要粗體</option>
+                    </select></label>
+                  <label class="field"><span>斜體</span>
+                    <select id="icCreditsItalic">
+                      <option value="-1">跟著主題</option>
+                      <option value="1">斜體</option>
+                      <option value="0">不要斜體</option>
+                    </select></label>
+                  <label class="field"><span>外框粗細（−1＝跟著上面）</span>
+                    <input type="number" id="icCreditsOutline" min="-1" max="20" step="0.5"></label>
+                </div>
+                <label class="field" style="display:flex;gap:6px;align-items:center;margin-top:6px">
+                  <input type="checkbox" id="icCreditsOColorOn" style="flex:none">
+                  <span style="font-size:13px;color:inherit">單獨指定外框色</span>
+                  <span class="cpick" style="flex:1"><input type="color" id="cIcCreditsO"><input type="text" id="hIcCreditsO" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+              </div>
+            </div>
+            <ul class="hint tips" style="margin-top:6px">
+              <li><b>位移</b>：從自動排好的位置再挪多少，0＝不挪。</li>
+              <li>字型選「（跟著上面）」、字級 0、顏色不勾 ＝ 沿用「三行共用」。</li>
+            </ul>
+
+            <div class="row" style="margin-top:10px">
+              <button class="btn" id="icSavePreset">⭐ 儲存為預設值</button>
+              <button class="btn" id="icClearPreset">↺ 回復成主題預設</button>
+              <span class="hint" id="icPresetState"></span>
+            </div>
+            <p class="hint" style="margin-top:6px">
+              <b>儲存為預設值</b>：之後所有歌（不論主題）都用這組；單首仍可另外調。
+            </p>
+          </div>
+        </details>
+
+        <!-- ★倒數完再等幾毫秒才進歌★（2026-09-18 使用者要求）
+             ★放在這一頁的理由是「要試才知道要設多少」★ 提示燈是 ASS 的
+             Layer 2，這一頁改完會即時重生 ASS，預覽裡馬上看得到 ——
+             在製作頁只能先猜一個值，不滿意就得整首重壓。
+             製作頁那份負責「製作前的初始值」，兩邊改的是同一個 spec 欄位。 -->
+        <details data-sec="提示燈">
+          <summary class="sec-fold"><b>進歌倒數提示燈</b><span class="sf-note">間奏結束前提示還有幾拍進歌</span></summary>
+          <div style="padding:8px 0 2px">
+
+            <!-- ★樣式也移到這一頁★（2026-09-18 使用者要求）製作頁還是可以
+                 選，但那裡沒有即時預覽；符號、顏色、位置全部在這個區塊，
+                 樣式卻要跑回製作頁改，是很怪的動線。兩邊改的是同一個
+                 spec 欄位（`countdown`）。 -->
+            <!-- ★顯示開關與「樣式」分開★（2026-09-18 使用者要求）
+                 「關閉」原本混在樣式下拉裡，與資訊卡那一區的做法不一致；
+                 而且「要不要顯示」跟「顯示成什麼樣子」本來就是兩件事。
+                 取消勾選 ＝ spec 的 `countdown` 送 'off'。 -->
+            <label class="field" style="display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="cdShow" style="flex:none">
+              <span style="font-size:13px;color:inherit"><b>顯示進歌倒數提示燈</b>（間奏結束前提示還有幾拍進歌）</span></label>
+
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>樣式</span>
+                <select id="cdStyle">
+                  <option value="dots">符號</option>
+                  <option value="number">數字</option>
+                </select></label>
+              <label class="field"><span>拍數（0＝用設定檔的 4 拍）</span>
+                <input type="number" id="cdBeats" min="0" max="16"></label>
+              <label class="field"><span>倒數完再等（毫秒）</span>
+                <input type="number" id="countdownLead" min="0" max="5000" step="100"></label>
+            </div>
+            <ul class="hint tips" style="margin-top:2px">
+              <li><b>樣式</b>：符號＝燈一顆顆熄掉；數字＝4→3→2→1。</li>
+              <li><b>拍數</b>：倒數從幾拍前開始（拍長依歌曲速度）。</li>
+              <li><b>倒數完再等</b>：0＝數完立刻進歌；來不及反應就調大（例如 800）。</li>
+            </ul>
+
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>字級（0＝歌詞字級的 0.8 倍）</span>
+                <input type="number" id="cdFontsize" min="0" max="400"></label>
+              <!-- ★兩個字元：第一個是「還沒熄的」、第二個是「已熄的」★
+                   只打一個認得的實心符號時，後端會自動配對它的空心版
+                  （見 overlays.resolve_symbols）—— 使用者的直覺就是「我要
+                   星星」只打一個 ★，舊版默默忽略，看起來像改了沒反應。 -->
+              <label class="field"><span>常用符號</span>
+                <select id="cdSymbolPreset">
+                  <option value="●○">● ○　實心圓／空心圓（預設）</option>
+                  <option value="★☆">★ ☆　實心星／空心星</option>
+                  <option value="◆◇">◆ ◇　實心菱／空心菱</option>
+                  <option value="■□">■ □　實心方／空心方</option>
+                  <option value="▲△">▲ △　實心三角／空心三角</option>
+                  <option value="♥♡">♥ ♡　實心心／空心心</option>
+                  <option value="">✎　自訂（用右邊的欄位）</option>
+                </select></label>
+              <label class="field"><span>自訂符號（亮、暗各一）</span>
+                <input type="text" id="cdSymbols" autocomplete="off" spellcheck="false" maxlength="2" placeholder="●○"></label>
+            </div>
+            <p class="hint" id="cdSymbolHint" style="margin-top:4px"></p>
+            <div class="color-grid" style="margin-top:8px">
+              <label class="cfield"><span>顏色</span>
+                <span class="cpick"><input type="color" id="cCountdown"><input type="text" id="hCountdown" maxlength="7" autocomplete="off" spellcheck="false"></span></label>
+            </div>
+            <!-- ★預設跟著歌詞的已唱色★（2026-09-18 使用者要求「與字幕一樣」）
+                 要的是一個**關係**而不是某個特定 hex —— 寫死的話換主題就又不對。 -->
+            <label class="field" style="margin-top:6px;display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="cdColorFollow" style="flex:none">
+              <span style="font-size:13px;color:inherit">跟著歌詞的已唱色（換主題時自動跟著變）</span></label>
+
+            <!-- ★定位方式★（2026-09-18 使用者拿實際 KTV 畫面指定）
+                 傳統做法是「歌詞先整行出現、燈在它前幾個字的正上方一顆顆
+                 熄掉」，燈與歌詞是同一個視覺單元。固定座標是改版前的行為。 -->
+            <b class="hint" style="display:block;margin:12px 0 6px">位置</b>
+            <div class="style-row">
+              <label class="field"><span>定位方式</span>
+                <select id="cdAnchor">
+                  <option value="line">貼著歌詞（預設）</option>
+                  <option value="fixed">固定座標</option>
+                </select></label>
+              <label class="field"><span>水平位移（＋往右）</span>
+                <input type="number" id="cdDx" min="-960" max="960" step="5"></label>
+              <label class="field"><span>垂直位移（＋往上）</span>
+                <input type="number" id="cdDy" min="-540" max="540" step="5"></label>
+            </div>
+            <label class="field" style="margin-top:8px;display:flex;gap:6px;align-items:center">
+              <input type="checkbox" id="cdWithLine" style="flex:none">
+              <span style="font-size:13px;color:inherit">歌詞跟著提示燈一起出現（燈亮起時整行就顯示，還沒唱）</span></label>
+            <ul class="hint tips" style="margin-top:6px">
+              <li><b>貼著歌詞</b>：燈在下一句第一個字的正上方，換字級、邊界都不必重設。</li>
+              <li>位移：在那個位置上再挪；燈太貼歌詞就把垂直位移設成負值（例如 -20）。</li>
+            </ul>
+
+            <!-- ★固定座標模式才用得到的三個欄位★ 九宮格決定「座標指的是
+                 哪一點」，X/Y 才是座標本身。只給 X/Y 的話，換字級或換符號
+                 數量時整組會從錨點往兩側長 —— 與資訊卡 \an 那個坑同一種。 -->
+            <div class="style-row" style="margin-top:8px">
+              <label class="field"><span>對齊點</span>
+                <select id="cdAlign">
+                  <option value="7">左上</option><option value="8">上方置中</option><option value="9">右上</option>
+                  <option value="4">左中</option><option value="5">正中央</option><option value="6">右中</option>
+                  <option value="1">左下</option><option value="2">下方置中</option><option value="3">右下</option>
+                </select></label>
+              <label class="field"><span>X（0–1920）</span>
+                <input type="number" id="cdX" min="0" max="1920"></label>
+              <label class="field"><span>Y（0–1080）</span>
+                <input type="number" id="cdY" min="0" max="1080"></label>
+            </div>
+            <p class="hint" style="margin-top:6px">
+              只有「固定座標」才用到。以 1920×1080 為準，960／840 ＝ 下方置中。
+            </p>
+
+            <!-- ★這兩顆的作用域跟上面「另存為自訂主題」不一樣，要講清楚★
+                 自訂主題是「多一個主題可選」，這裡是「蓋掉所有主題」。 -->
+            <div class="row" style="margin-top:10px">
+              <button class="btn" id="cdSavePreset">⭐ 儲存為預設值</button>
+              <button class="btn" id="cdClearPreset">↺ 回復成主題預設</button>
+              <span class="hint" id="cdPresetState"></span>
+            </div>
+            <p class="hint" style="margin-top:6px">
+              <b>儲存為預設值</b>：之後所有歌（不論主題）都用這組；單首仍可另外調。
+            </p>
+          </div>
+        </details>
+
+        <!-- ★儲存按鈕放在分界線「上方」★（2026-09-14 使用者指出）
+             按鈕原本在整個面板的最下面，也就是分界線**下方** —— 視覺上看起來
+             像是「連下面那兩項也一起存」，正好與實際行為相反。搬到上方之後，
+             「按鈕存的就是它上面那些」變成一眼可讀的版面關係。-->
+        <h3 class="sec-h" data-sec="存成主題">存成主題</h3>
+        <p class="hint" style="margin-top:4px">
+          ↑ 以上設定會被下面兩顆按鈕寫進主題。
+        </p>
+        <div class="row" style="gap:6px">
+          <button class="btn primary" id="styleSaveAsBtn">★ 另存為自訂主題</button>
+          <!-- 只有「目前選的是自訂主題」時才能按 —— 內建主題不可覆寫，
+               與刪除主題的規則一致（見 editor.js 的 refreshThemeButtons）。-->
+          <!-- ★預設就停用★ 面板的初始化（含 refreshThemeButtons）要等選歌
+               之後才跑，靠 JS 關的話這中間按鈕是可按的。-->
+          <button class="btn" id="styleUpdateBtn" disabled>💾 更新目前主題</button>
+          <button class="btn" id="styleResetBtn">重設為主題預設值</button>
+        </div>
+        <p class="hint">
+          存在 <code>主題/自訂主題.yaml</code>，製作頁也選得到；複製這個檔就能帶到另一台電腦。
+        </p>
+
+        <!-- ╔══════════════════════════════════════════════════════════════╗
+             ║ ★★ 分界：以下是「單首設定」，不隨主題儲存 ★★（2026-09-14）  ║
+             ║                                                              ║
+             ║ 使用者問「更新目前主題會存哪些？包括這些嗎？」—— 面板上的    ║
+             ║ 欄位其實分屬兩種身分，但畫面上完全看不出來：                 ║
+             ║   · 上面那些是 `Theme` 的欄位 → 會寫進 自訂主題.yaml         ║
+             ║   · 掃字模式與淡入淡出是 `JobSpec` 的欄位 → 只存這首歌       ║
+             ║ 這三項原本夾在「雙行行距」與「聲部樣式」中間，而聲部樣式     ║
+             ║ **會**隨主題走 —— 所以先把它們移到最後，分界才切得乾淨。     ║
+             ╚══════════════════════════════════════════════════════════════╝ -->
+        <!-- ★分界要一眼看得出來★（2026-10-12）原本只有一條虛線＋一行小字，捲過去就分不清
+             哪些會存進主題。改成有底色的框，標題寫明「只套用這首歌」。 -->
+        <div class="song-only">
+        <h3 class="sec-h" data-sec="只套用這首歌">只套用這首歌</h3>
+        <p class="hint" style="margin:0">這一框裡的設定只存在這首歌，<b>不會</b>寫進主題。</p>
+
+        <div class="style-row">
+          <label class="field"><span>掃字模式</span>
+            <select id="karaokeTag">
+              <option value="kf">平滑掃過（一般 KTV）</option>
+              <option value="k">整字跳色</option>
+            </select></label>
+          <!-- ★字縫接起來★（2026-09-23 使用者回報「掃字斷斷續續」）
+               對齊器抓的是每個字開口的瞬間，字與字之間天生留下幾十 ms 的縫；
+               每個縫都停一下，看起來就是斷斷續續。短於門檻的縫讓前一個字一路
+               掃到下一個字開口，長的（真的換氣）照舊停。
+               ★與掃字模式擺在一起★ 兩者都是「掃字怎麼走」，而且都是這首歌
+               自己的設定（JobSpec），不隨主題。實作見 karaoke.py 的方框。 -->
+          <label class="field"><span>字縫接起來（毫秒）</span>
+            <input type="number" id="wordBridge" min="0" max="1000" step="10"
+                   title="同一行裡，兩個字之間的空白短於這個長度時，掃字直接接過去、不停頓。0＝關閉（每個縫都停）。"></label>
+        </div>
+        <p class="hint">
+          字與字的空檔短於這個長度時，掃字直接接過去不停頓。0＝關閉。
+        </p>
+        <details class="hint-more">
+          <summary>要設多少</summary>
+          <span class="more">建議 200。還是斷斷續續就調大；連換氣都接起來就調小。
+          時間軸頁的<b>藍色連接條</b>就是會被接起來的空檔。</span>
+        </details>
+        <div class="style-row">
+          <label class="field"><span>進場淡入（毫秒）</span>
+            <input type="number" id="fadeIn" min="0" max="2000" step="50"></label>
+          <label class="field"><span>出場淡出（毫秒）</span>
+            <input type="number" id="fadeOut" min="0" max="2000" step="50"></label>
+        </div>
+        </div><!-- /.song-only -->
+
+        <!-- 自動儲存的狀態：涵蓋整個面板（含上面的單首設定），所以留在最下面 -->
+        <div class="row" style="justify-content:flex-end;margin-top:10px">
+          <span class="hint" id="styleSaveHint"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 區塊 B：即時影片預覽區 -->
+    <!-- ★預覽要釘住★（2026-09-14 使用者回報）左欄的參數很長，捲下去調描邊、
+         版面、資訊卡時，右邊的預覽整個被捲出視窗 —— 而調樣式的當下正是最需要
+         看預覽的時候。釘住之後左欄自己捲、預覽留在原地。
+         ★用專屬 class 而不是 `.editor-top > :nth-child(2)`★ 時間軸頁共用
+         `.editor-top`，但那一頁是「一屏不捲」的版面，釘住反而會壓壞它。-->
+    <section class="card preview-sticky">
+      <h2>預覽</h2>
+      <div class="body">
+        <div class="stage" id="stage">
+          <!-- ★禁用子母畫面★（2026-09-18）理由同 timeline.html：
+               沒有原生控制列不代表叫不出 PiP，右鍵選單就有。 -->
+          <!-- ★這裡不寫 controls★ 理由同 timeline.html：平常用自訂按鈕，
+               進全螢幕時才由 setupStageFullscreen() 動態補上。 -->
+          <video id="video" controlsList="nodownload nofullscreen"
+                 disablePictureInPicture playsinline preload="metadata"></video>
+          <!-- ★背景的靜態畫面層★（2026-10-05）點背景卡片的當下先蓋上這款背景的代表
+               畫面，動態底片做好、<video> 換上之後就收掉。理由與下面的模糊層相同：
+               ★在 video 之後、JASSUB 之前、不設 z-index★ —— 字幕要蓋在它上面。 -->
+          <img class="bg-still hidden" id="bgStill" alt="">
+          <!-- ★10 秒循環短片★（2026-10-05 使用者回報「載入有點久」）靜態畫面之後約 1 秒
+               換上它，背景先動起來；整首底片做好、<video> 換上之後收掉。
+               ★必須排在 #video 之後★ 全螢幕（common.js setupStageFullscreen）抓的是
+               舞台裡第一個 video，排前面會被當成主影片。 -->
+          <video class="bg-still hidden" id="bgLoop" muted loop playsinline
+                 disablePictureInPicture preload="auto"></video>
+          <!-- 正在預覽哪一款背景（還沒壓進成品），左上角小字 -->
+          <div class="bg-live-badge hidden" id="bgLiveBadge"></div>
+          <!-- ★原片字幕模糊的 CSS 近似★（2026-09-19）
+               「先做到可預覽」模式的底片**不含模糊**（gblur 要 26 秒，佔了
+               預覽底片近一半時間），所以在這裡用 backdrop-filter 即時近似。
+               ★位置必須在 video 之後、JASSUB 的 canvas 之前★ backdrop-filter
+               會糊掉它「後面」的一切 —— 排在字幕之上的話，連我們自己的
+               卡拉OK 字幕都會被一起糊掉。JASSUB 是動態 append 到 stage 末尾，
+               所以放在這裡就自然在它下面。這一層也**不設 z-index**，
+               免得跳出正常的堆疊順序。 -->
+          <div class="hs-approx hidden" id="hsApprox"></div>
+          <div class="placeholder" id="stagePlaceholder">載入中…</div>
+          <!-- ★自訂模糊區域的拖框層★（2026-09-19）只在「模糊指定區域」時
+               出現，平常 hidden 不擋任何滑鼠事件（否則播放器的點擊全被吃掉）。
+               ★框用百分比定位★ 不是 px —— 舞台是 16:9、內容也是 16:9，
+               百分比等於 1920×1080 座標除以基準值，視窗縮放、進出全螢幕都
+               自動跟著，不必監聽 resize（自動化環境本來就不派發那個事件）。 -->
+          <div class="hs-overlay hidden" id="hsOverlay"></div>
+          <!-- ★歌詞行的拖曳層★（2026-09-19）與模糊框那層同一套做法：
+               百分比定位、hidden 時關掉 pointer-events。兩層不會同時開 ——
+               一個在「原片字幕模糊化」區、一個在「版面」區，各自有勾選。 -->
+          <div class="lyric-overlay hidden" id="lyricOverlay"></div>
+          <!-- 資訊卡的拖曳層（2026-09-22）—— 與歌詞橫帶同一套定位方式，
+               兩者不會同時開（各自一個勾選，在面板的不同區塊）。 -->
+          <div class="ic-overlay hidden" id="icOverlay"></div>
+          <div class="regen hidden" id="regenBox">
+            <div class="bar" style="width:70%"><i id="regenBar" style="width:0%"></i></div>
+            <span class="hint" id="regenMsg">正在重新產生預覽底片…</span>
+          </div>
+        </div>
+        <!-- 快速拖曳／點擊跳轉用的時間軸（不同於下方逐字微調用的大時間軸）-->
+        <div class="row seekbar-row">
+          <input type="range" id="seekBar" min="0" max="0" step="0.1" value="0" aria-label="播放位置">
+          <span class="hint" id="seekTime">00:00 / 00:00</span>
+        </div>
+        <div class="row">
+          <button class="btn" id="playPause" data-kbd="playPause" title="播放／暫停">▶ 播放</button>
+          <button class="btn" id="seekBack" data-kbd="seekBack" title="倒退 5 秒">-5s</button>
+          <button class="btn" id="seekFwd" data-kbd="seekFwd" title="快轉 5 秒">+5s</button>
+          <button class="btn" id="prevLine" data-kbd="prevLine">⏮ 上一行</button>
+          <button class="btn" id="nextLine" data-kbd="nextLine">⏭ 下一行</button>
+          <!-- ★預覽播放速度：按了彈出面板★（2026-10-08 使用者要求與打點區塊一致）
+               滑軌＋／−、每格 0.05×、常用值按鈕；控制列上只留一顆按鈕，面板浮在畫面上、
+               不佔版面（影片大小不受影響）。行為在 web/ratectl.js -->
+          <span id="speedCtl"></span>
+        </div>
+        <div class="row">
+          <button class="btn" id="trkInst" aria-pressed="true" data-kbd="trackToggle">純伴奏</button>
+          <button class="btn" id="trkOrig" aria-pressed="false" data-kbd="trackToggle">原始音軌</button>
+        </div>
+        <div class="row" style="justify-content:space-between;margin-top:6px;gap:6px">
+          <button class="btn primary wide" id="applyRender" data-kbd="applyRender" style="flex:1">套用並重壓</button>
+          <!-- 重壓完最常做的事就是去看成品 —— 放在按鈕旁邊，不必再跳回製作頁。
+               沒有成品時由 JS 停用（見 refreshOutputButton）。-->
+          <!-- 只留圖示：這一列的主角是「套用並重壓」，文字會把它擠窄。
+               說明走 title（由 JS 依有無成品切換）。-->
+          <button class="btn" id="openOutput">🎬</button>
+        </div>
+        <div id="renderProgress" class="hidden">
+          <div class="row" style="justify-content:space-between">
+            <b id="renderStage"></b><span class="hint" id="renderPct"></span>
+          </div>
+          <div class="bar" style="margin:6px 0"><i id="renderBar" style="width:0%"></i></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</div>
+
+<!-- aria-live：成功、錯誤的通知螢幕閱讀器也聽得到（2026-10-17 harden；錯誤另加 role=alert，見 common.js 的 toast） -->
+<div id="toasts" role="status" aria-live="polite"></div>
+<audio id="audioInst" preload="auto"></audio>
+<audio id="audioOrig" preload="auto"></audio>
+
+<!-- 草稿復原對話框 -->
+<dialog id="draftDlg" class="dlg" aria-labelledby="draftDlgTitle">
+  <h3 id="draftDlgTitle">偵測到未套用的變更</h3>
+  <p class="hint" id="draftDlgMsg">這首歌有上次沒有套用完的編輯草稿，要復原嗎？</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" type="button" id="draftDiscard">捨棄，用伺服器版本</button>
+    <button class="btn primary" type="button" id="draftRestore">復原草稿</button>
+  </div>
+</dialog>
+
+<!-- 另存為自訂主題 -->
+<!-- 「另存為」與「更新目前主題」共用這個對話框，標題與說明由 JS 切換。
+     更新時名稱欄會預填目前的主題名 —— 只改名字不動樣式，也是走這條路。-->
+<dialog id="saveThemeDlg" class="dlg" aria-labelledby="saveThemeTitle">
+  <h3 id="saveThemeTitle">另存為自訂主題</h3>
+  <p class="hint" id="saveThemeDesc">把目前這一整組樣式（字型、字級、顏色、描邊、版面、動畫、聲部配色）
+     存成一個可以重複使用的主題。</p>
+  <label class="field" style="margin-top:10px"><span>主題名稱</span>
+    <input type="text" id="newThemeName" autocomplete="off" spellcheck="false" maxlength="30" placeholder="例：我的藍邊粗體"></label>
+  <p class="hint err hidden" id="saveThemeErr"></p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" type="button" id="saveThemeCancel">取消</button>
+    <button class="btn primary" type="button" id="saveThemeConfirm">儲存</button>
+  </div>
+</dialog>
+
+<!-- 多分頁衝突對話框 -->
+<dialog id="conflictDlg" class="dlg" aria-labelledby="conflictDlgTitle">
+  <h3 id="conflictDlgTitle">另一個分頁已修改這首歌的字幕</h3>
+  <p class="hint">要保留伺服器上的版本，還是用你這份覆蓋過去？</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" type="button" id="conflictReload">重新載入伺服器版本</button>
+    <button class="btn danger" type="button" id="conflictOverwrite">以我這份覆蓋</button>
+  </div>
+</dialog>
+
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/editor.js"></script>
+</body>
+</html>

@@ -1,0 +1,575 @@
+<!doctype html>
+<!--
+  頁面五：設定（硬碟使用狀況／AI 模型／線上 API）
+
+  ╔══════════════════════════════════════════════════════════════════════════╗
+  ║ ★★ 為什麼從批次佇列頁拆出來 ★★（2026-09-14 使用者要求）                  ║
+  ║                                                                          ║
+  ║ 這三個區塊原本擠在批次佇列頁的下半部，但它們跟「這批工作跑得怎麼樣」     ║
+  ║ 沒有關係 —— 硬碟用量、模型下載、API 金鑰都是**整個工具的設定**，         ║
+  ║ 一年可能只動幾次，卻天天佔著佇列頁的版面。                               ║
+  ║                                                                          ║
+  ║ 拆開之後，佇列頁只剩「佇列狀態」與「工作清單」兩塊，一眼看完。           ║
+  ╚══════════════════════════════════════════════════════════════════════════╝
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定 — KTV 影片製作</title>
+<!-- ★分頁圖示用 inline SVG，不放實體 favicon.ico★（2026-09-18）
+     瀏覽器每開一個分頁都會自動去要 /favicon.ico，沒有就是一條固定的
+     404 —— 功能沒事，但排查問題時多一層要過濾的雜訊。寫成 data URI
+     之後瀏覽器就不再去要那個路徑，也不必多一個二進位檔進版控。
+     ★`#` 必須寫成 %23★ 在 data URI 裡它是 fragment 的開頭，
+     沒編碼的話顏色會整段失效，圖示變成一個黑方塊。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">KTV 影片製作</span>
+  <nav>
+    <a href="/">製作</a>
+    <a href="/editor.html">樣式設定</a>
+    <a href="/timeline.html">字幕時間軸</a>
+    <a href="/queue.html">批次佇列</a>
+    <a href="/settings.html" aria-current="page">設定</a>
+  </nav>
+  <span class="spacer"></span>
+  <!-- 使用說明書（2026-10-23）：跟主題鈕同高，不加高頁首 -->
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" title="使用說明（中文／English）">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+</header>
+
+<!-- 頁名給螢幕閱讀器（視覺上頁首已經標出目前在哪一頁，2026-10-16 harden） -->
+<h1 class="sr-only">設定</h1>
+<div class="layout cards-2" role="main" style="grid-template-columns:minmax(0,1fr)">
+<!-- ═══════════ 環境檢查（2026-10-17，impeccable onboard 方案 B）═══════════
+     第一次使用前這台電腦缺什麼：逐項講「好了／擋住製作／可以之後再說」與怎麼補。
+     製作頁只在有擋住製作的項目時出一行提示，連到這裡（#envCheck）。資料：/api/system/checks -->
+  <!-- ═══════════ 版本與更新（2026-10-17，app/web/updater.py）═══════════
+       ★開頁面不連網★ 只顯示本機版本；按「檢查新版」才連網。兩種下載方式（2026-10-19）：
+       git clone 的 → git fetch／pull --ff-only；解壓 ZIP 的 → 看 GitHub 最新 Release，下載原始碼 ZIP 蓋過程式檔。
+       套件在重開ktv-studio.bat 時由 uv 自動同步（伺服器正在用的環境換不掉）。 -->
+  <section class="card" id="updCard" aria-labelledby="updTitle">
+    <h2 id="updTitle">版本與更新<span class="spacer"></span>
+      <button class="btn tiny" id="updCheck" title="問 GitHub 有沒有新版（只讀版本資訊，不會下載程式）">🔄 檢查新版</button></h2>
+    <div class="body">
+      <p class="hint" id="updNow" aria-live="polite">讀取中…</p>
+      <div class="upd-result hidden" id="updResult">
+        <p id="updMsg"></p>
+        <ul class="hint upd-list" id="updList"></ul>
+        <div class="row">
+          <button class="btn primary hidden" id="updApply">⬇ 更新到最新版</button>
+          <span class="hint" id="updApplyHint"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="envCheck" aria-labelledby="envTitle">
+    <h2 id="envTitle">環境檢查<span class="spacer"></span>
+      <button class="btn tiny" id="envRecheck" title="重新檢查一次（裝好東西之後按）">🔄 再檢查一次</button></h2>
+    <div class="body">
+      <p class="hint" id="envSummary" aria-live="polite">檢查中…</p>
+      <!-- ★全部補齊★（2026-10-19，GitHub 公開版；使用者看過示意圖定案）：這台電腦缺、而且能自動處理的項目
+           勾一勾、按一次，依序下載／安裝。清單來自 /api/system/checks 的 batch（envcheck.batch_list），
+           進度來自 /api/system/install。三個狀態（選擇／進行中／做完）由 settings.js 的 renderFill* 畫。
+           什麼都不缺時整塊不出現。 -->
+      <div class="fill-box hidden" id="fillBox" aria-labelledby="fillTitle"></div>
+      <ul class="env-list" id="envList"></ul>
+    </div>
+  </section>
+
+<!-- ═══════════ 製作偏好（§7.5）═══════════ -->
+<!-- ★燒字幕是逐幀重新編碼★ 實測 12 分 04 秒的片要 96 秒，而第一次製作
+     完成的當下使用者根本還沒開始調字幕 —— 那一次壓制幾乎一定會被下一次
+     「套用並重壓」取代。這個開關讓使用者選要不要跳過它。 -->
+
+  <section class="card">
+
+    <h2>製作偏好</h2>
+
+    <div class="body">
+
+      <p class="hint" style="margin-bottom:10px">
+        做完要直接出成品，還是先停在預覽。只影響之後新建立的工作。
+      </p>
+
+      <details class="hint-more">
+        <summary>單首與批次為什麼分開</summary>
+        <span class="more">單首通常要先調字幕再出片；批次通常直接出片。選一個資料夾也算批次。</span>
+      </details>
+
+      <div class="style-row" style="gap:18px;align-items:flex-start">
+
+        <div style="flex:1;min-width:0">
+
+          <b class="hint" style="display:block;margin-bottom:4px">單首製作</b>
+
+          <label class="chk" style="display:block;margin-bottom:4px">
+
+            <input type="radio" name="flowSingle" value="full" id="singleFull">
+
+            <span>一路做到成品</span></label>
+
+          <label class="chk" style="display:block">
+
+            <input type="radio" name="flowSingle" value="preview" id="singlePreview">
+
+            <span>先做到可預覽（內建）</span></label>
+
+        </div>
+
+        <div style="flex:1;min-width:0">
+
+          <b class="hint" style="display:block;margin-bottom:4px">批次製作（2 首以上）</b>
+
+          <label class="chk" style="display:block;margin-bottom:4px">
+
+            <input type="radio" name="flowBatch" value="full" id="batchFull">
+
+            <span>一路做到成品（內建）</span></label>
+
+          <label class="chk" style="display:block">
+
+            <input type="radio" name="flowBatch" value="preview" id="batchPreview">
+
+            <span>先做到可預覽</span></label>
+
+        </div>
+
+      </div>
+
+      <p class="hint" id="flowHint" style="margin-top:8px"></p>
+
+      <!-- 一般說明，不是警告（2026-10-16 polish：原本用琥珀色，看起來像出了什麼問題） -->
+      <ul class="hint tips" style="margin-top:6px">
+        <li>停在預覽時，原片字幕的模糊是預覽模擬的，最終以成品為準。</li>
+        <li>極速模式不燒字幕，一律直接出成品。</li>
+      </ul>
+
+      <!-- ★預設下載畫質★（2026-10-08 使用者要求）製作頁「下載畫質」選單的初始值。
+           選項與後端 download.QUALITIES 一致（scripts/test_download_quality.py 會比對）。
+           ★製作頁改的只算那一次★ 想換「之後每一首」就在這裡改。 -->
+
+      <div class="style-row" style="gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap">
+
+        <b class="hint">線上影片的預設下載畫質</b>
+
+        <select id="prefDlQuality" style="width:auto" aria-label="預設下載畫質">
+
+          <option value="best">影片最高畫質</option>
+
+          <option value="2160">2160p（4K）</option>
+
+          <option value="1440">1440p（2K）</option>
+
+          <option value="1080">1080p（內建）</option>
+
+          <option value="720">720p</option>
+
+          <option value="480">480p</option>
+
+          <option value="360">360p</option>
+
+        </select>
+
+      </div>
+
+      <ul class="hint tips" id="dlQualityPrefHint" style="margin-top:6px">
+        <li>製作頁會先選好這個畫質，那裡改的只算那一次。</li>
+        <li>影片沒有這個畫質時，取最接近的。</li>
+        <li>超過 1080p 的成品會改用較新的壓縮格式（HEVC），4K 電視可以播；極速模式會因此多花時間（約與片長相同）。</li>
+      </ul>
+
+      <!-- ★歌詞爬蟲來源★（2026-10-19，GitHub 公開版）prefs.lyrics_scrapers，預設關。
+           打開才會在 LRCLIB 找不到時再去 QQ 音樂、魔鏡歌詞網找（s5_lyrics.SCRAPER_IDS）。 -->
+      <label class="chk" style="display:block;margin-top:14px">
+        <input type="checkbox" id="prefLyricsScrapers">
+        <span><b>LRCLIB 找不到歌詞時，也到 QQ 音樂、魔鏡歌詞網找</b></span></label>
+      <ul class="hint tips" style="margin-top:6px">
+        <li>華語歌比較容易找到歌詞。這兩個網站不是公開的歌詞服務，它們的使用條款通常不允許程式自動抓取，打開前請自行確認、自負責任。</li>
+        <li>關著也能做：歌詞找不到時，可以貼上自備歌詞，或用 AI 聽寫。</li>
+      </ul>
+
+    </div>
+
+  </section>
+
+<!-- ═══════════ 使用導覽（2026-10-23）═══════════ -->
+<!-- 每一頁第一次打開時會亮出各區塊在做什麼（web/tour.js）。這裡讓看過的人再看一次。 -->
+
+  <section class="card">
+    <h2>使用導覽</h2>
+    <div class="body">
+      <p class="hint" style="margin-top:0">每一頁第一次打開時，會把畫面變暗、一次亮出一個地方說明它在做什麼。想再看一次就按這裡。</p>
+      <div class="row" style="margin-top:6px"><button class="btn" id="tourReset">↻ 重新看各頁的導覽</button></div>
+    </div>
+  </section>
+
+<!-- ═══════════ 完成通知（2026-10-12，§7.1）═══════════ -->
+<!-- 一首歌要做好幾分鐘，切去做別的事就不知道做完了沒。設定只存在這台瀏覽器
+     （通知權限本來就是瀏覽器各自的），邏輯在 web/notify.js。 -->
+
+  <section class="card">
+
+    <h2>完成通知</h2>
+
+    <div class="body">
+
+      <div class="switches">
+        <div><label for="ntDesktop">做完時跳桌面通知（這個分頁不在前景時）</label>
+          <input type="checkbox" id="ntDesktop"></div>
+        <div><label for="ntSound">做完時播提示音</label>
+          <input type="checkbox" id="ntSound"></div>
+      </div>
+
+      <p class="hint" id="ntState" style="margin-top:10px"></p>
+      <div class="row" style="margin-top:6px;gap:8px">
+        <button class="btn" id="ntAllow">🔔 允許桌面通知</button>
+        <button class="btn" id="ntTest">試播提示音</button>
+      </div>
+
+      <ul class="hint tips" style="margin-top:8px">
+        <li>製作中，分頁標題會顯示進度（例如「(42%)」），切到別的分頁也看得到。</li>
+        <li>點通知會直接打開下一步：預覽好了到樣式設定頁、要打點到字幕時間軸頁。</li>
+        <li>只存在這個瀏覽器；開好幾個分頁也只通知一次。</li>
+      </ul>
+
+    </div>
+
+  </section>
+
+<!-- ═══════════ 硬碟儀表板（§9.4）═══════════ -->
+
+  <section class="card">
+
+    <h2>硬碟使用狀況<span class="spacer"></span>
+
+      <span class="hint" id="driveHint"></span></h2>
+
+    <div class="body">
+
+      <div id="diskRows"></div>
+
+      <div class="row" style="margin-top:10px">
+
+        <button class="btn" id="btnCleanTemp">清理可安全刪除項目</button>
+
+        <button class="btn" id="btnCleanLogs">清理 30 天前的日誌</button>
+
+        <button class="btn danger" id="btnCleanAll">進階清理…</button>
+
+      </div>
+
+      <p class="hint">「可安全刪除」＝人聲音檔與預覽底片，之後需要時會自動重新產生。</p>
+
+    </div>
+
+  </section>
+
+
+
+  <!-- ═══════════ 模型管理（§7.4 摺疊區塊）═══════════ -->
+
+  <section class="card" id="secModels">
+
+    <h2>AI 模型<span class="spacer"></span>
+
+      <!-- ★做成按鈕而不是自動查★ 這支會連外，而這個工具的賣點是離線可用；
+           開個設定頁就往外送請求，不能接受。 -->
+      <button class="btn tiny" id="btnCheckUpdates"
+              title="問 HuggingFace 這些模型有沒有新版本（分離模型沒有這種 API，查不了）">
+        🔄 檢查更新</button>
+      <!-- ★新增模型★（2026-09-24 使用者要求）人聲分離從 audio-separator 的目錄挑、
+           語音辨識填 HuggingFace 代號（限 Whisper 架構）；歌詞對齊要寫程式，
+           對話框裡說明原因。寫進 AI模型/models_user.yaml（進版控，兩台電腦共用）。 -->
+      <button class="btn tiny" id="btnAddModel"
+              title="加入 audio-separator 的其他分離模型，或 HuggingFace 上 Whisper 架構的語音辨識模型">
+        ＋ 新增模型</button>
+
+      <span class="hint" id="modelTotal"></span></h2>
+
+    <div class="body">
+
+      <details id="modelBox">
+
+        <summary class="hint" style="cursor:pointer">
+
+          展開模型清單：下載狀態、佔用空間、一鍵下載／刪除</summary>
+
+        <div id="modelRows" style="margin-top:10px"></div>
+
+      </details>
+
+    </div>
+
+  </section>
+
+
+
+  <!-- ═══════════ 線上影片下載工具：yt-dlp（2026-09-24 使用者要求）═══════════
+       ★不自動更新★ 更新要連網、會換掉一個執行檔 —— 由使用者按下去才做。
+       「檢查新版」也是按了才查（這個工具的賣點是離線可用，開頁面不該連外）。 -->
+  <section class="card" id="secYtdlp">
+    <h2>線上影片下載工具（yt-dlp）<span class="spacer"></span>
+      <button class="btn tiny" id="ytdlpCheck"
+              title="問 PyPI 最新的正式版本（只讀版本資訊，不會下載任何檔案）">🔄 檢查新版</button></h2>
+    <div class="body">
+      <ul class="hint tips">
+        <li>線上影片是用 <b>yt-dlp</b> 下載的；網站常改版，太舊會下載失敗（403、找不到格式）。</li>
+        <li>不會自動更新，遇到下載失敗時先在這裡更新。</li>
+      </ul>
+      <div id="ytdlpRows">載入中…</div>
+      <p class="hint" id="ytdlpCheckInfo" aria-live="polite"></p>
+      <div class="row" style="gap:10px;flex-wrap:wrap">
+        <button class="btn" id="ytdlpUpdate" disabled>⬆ 更新 yt-dlp</button>
+        <span class="hint" id="ytdlpUpdateHint"></span>
+      </div>
+      <pre class="log-body hidden" id="ytdlpLog" style="margin-top:8px;white-space:pre-wrap"></pre>
+    </div>
+  </section>
+
+  <!-- ═══════════ 線上 API（§6.6）═══════════ -->
+
+  <section class="card">
+
+    <h2>線上 API<span class="spacer"></span>
+
+      <button class="btn tiny" id="addProvider">＋ 新增線上 API</button></h2>
+
+    <div class="body">
+
+      <div id="providerRows"></div>
+
+      <!-- ★這段警語不可省★ 規格書 §6.6 鐵則 5：呼叫線上 API 必須明示
+
+           「音訊將上傳至外部服務」，而且預設關閉。 -->
+
+      <ul class="hint tips warn">
+        <li>⚠️ 啟用後，該首歌的<b>人聲會上傳到外部服務</b>（成品旁會留紀錄）。</li>
+        <li>金鑰只存在 <code>.env</code>，不會進版控。</li>
+      </ul>
+
+    </div>
+
+  </section>
+</div>
+
+<!-- 清理確認（沿用「先列清單再確認」的原則）-->
+
+<dialog id="cleanDlg" class="dlg" style="max-width:640px" aria-labelledby="cleanTitle">
+
+  <h3 id="cleanTitle">清理</h3>
+
+  <p class="hint" id="cleanSummary"></p>
+
+  <div id="cleanBody" class="log-body"></div>
+
+  <p class="hint err hidden" id="cleanWarn">⚠️ 會刪掉伴奏與原始來源：之後重壓要重跑人聲分離（3–5 分鐘），線上來源還要重新下載。</p>
+
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+
+    <button class="btn" type="button" id="cleanCancel">取消</button>
+
+    <button class="btn danger" type="button" id="cleanConfirm">確定清理</button>
+
+  </div>
+
+</dialog>
+
+<!-- 新增／編輯線上 API（§6.6 的欄位定義）-->
+
+<dialog id="provDlg" class="dlg" style="max-width:620px" aria-labelledby="provTitle">
+
+  <h3 id="provTitle">新增線上 API</h3>
+
+  <div class="style-row">
+
+    <label class="field"><span>顯示名稱 *</span>
+
+      <input type="text" id="provName" autocomplete="off" spellcheck="false" placeholder="例：Groq Whisper large-v3（雲端，極快）"></label>
+
+    <label class="field"><span>識別碼 *</span>
+
+      <input type="text" id="provId" autocomplete="off" spellcheck="false" placeholder="groq_whisper"></label>
+
+  </div>
+
+  <div class="style-row">
+
+    <label class="field"><span>類別 *</span>
+
+      <select id="provCategory">
+
+        <option value="asr">語音辨識</option>
+
+        <option value="separation">人聲分離</option>
+
+        <option value="alignment">歌詞對齊</option>
+
+      </select></label>
+
+    <label class="field"><span>介面型別 *</span>
+
+      <select id="provType">
+
+        <option value="openai_compatible">OpenAI 相容</option>
+
+        <option value="custom_http">自訂 HTTP</option>
+
+        <!-- ★每個 ProviderConfig.TYPES 都要有對應的 option★（2026-09-29）
+             少了它，編輯一筆 ElevenLabs 時選單顯示空白，而 select 的 .value
+             會變成 ""；後端把空字串當成預設的 openai_compatible，於是按「儲存」
+             不是報「必須填 model」就是把對齊器改成錯的型別。
+             scripts/test_eleven_aligner.py 第 ⑥ 段會比對兩邊。 -->
+        <option value="eleven_forced_alignment">ElevenLabs 對齊</option>
+
+      </select></label>
+
+  </div>
+
+  <label class="field"><span>Endpoint URL *</span>
+
+    <input type="url" id="provEndpoint"
+
+           placeholder="https://api.groq.com/openai/v1/audio/transcriptions"></label>
+
+  <label class="field"><span>模型名稱<span class="hint">（OpenAI 相容型別必填）</span></span>
+
+    <input type="text" id="provModel" autocomplete="off" spellcheck="false" placeholder="whisper-large-v3"></label>
+
+  <label class="field"><span>API 金鑰
+
+      <span class="hint">寫入 .env，之後只會顯示遮罩</span></span>
+
+    <input type="password" id="provKey" autocomplete="new-password" placeholder="留空表示不變更"></label>
+
+  <label class="field"><span>環境變數名稱
+
+      <span class="hint">留空會依識別碼自動命名</span></span>
+
+    <input type="text" id="provKeyEnv" autocomplete="off" spellcheck="false" placeholder="GROQ_API_KEY"></label>
+
+  <div class="style-row">
+
+    <label class="field"><span>逾時秒數（內建 120）</span>
+
+      <input type="number" id="provTimeout" value="120" min="5" max="3600"></label>
+
+    <label class="field" title="人聲分離送的是整首未壓縮的 WAV（5 分鐘約 50 MB），用自架的分離服務時通常要調高"><span>檔案大小上限（MB）<span class="hint">分離送整首 WAV，約 10 MB／分鐘</span></span>
+
+      <input type="number" id="provMaxMb" value="25" min="1" max="2000"></label>
+
+  </div>
+
+  <label class="row" style="margin-top:10px;gap:8px">
+
+    <input type="checkbox" id="provEnabled"><span>啟用（預設關閉）</span></label>
+
+  <p class="hint err hidden" id="provErr"></p>
+
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+
+    <button class="btn" type="button" id="provCancel">取消</button>
+
+    <button class="btn" type="button" id="provTest">測試連線</button>
+
+    <button class="btn primary" type="button" id="provSave">儲存</button>
+
+  </div>
+
+</dialog>
+
+<!-- ★★ 這個容器不能少 ★★（2026-09-15 使用者回報「按檢查更新沒有任何訊息」）
+     `toast()` 第一行就是 `if (!box) return` —— 少了它，這一頁的**所有**提示
+     都會靜靜消失：下載、刪除、清理、鎖定切換全部沒有回饋，而且不會報錯。
+     這一頁 2026-09-14 從批次佇列頁拆出來時漏掉了，直到有人按了一顆
+     「按下去應該要說話」的按鈕才浮出來。 -->
+<!-- ═══════════ 新增模型（2026-09-24）═══════════ -->
+<dialog id="addModelDlg" class="dlg addm-dlg" aria-labelledby="addmTitle">
+  <h3 id="addmTitle">＋ 新增 AI 模型</h3>
+  <div class="seg addm-tabs" role="tablist">
+    <button type="button" role="tab" data-tab="sep" aria-pressed="true">人聲分離</button>
+    <button type="button" role="tab" data-tab="asr" aria-pressed="false">語音辨識</button>
+    <button type="button" role="tab" data-tab="align" aria-pressed="false">歌詞對齊</button>
+  </div>
+
+  <!-- 人聲分離：audio-separator 的模型目錄 -->
+  <div class="addm-pane" data-pane="sep">
+    <p class="hint">從 audio-separator 的模型目錄挑選，<b>不需要寫程式</b>；只列出能分出「人聲＋伴奏」的模型。</p>
+    <div class="row addm-tools">
+      <input type="search" id="catSearch" autocomplete="off" spellcheck="false" placeholder="搜尋名稱或檔名，例如 roformer、kim、karaoke">
+      <select id="catArch" style="width:auto" aria-label="架構">
+        <option value="">全部架構</option>
+        <option value="MDXC">MDXC（Roformer 等）</option>
+        <option value="MDX">MDX-Net</option>
+        <option value="VR">VR Arch</option>
+        <option value="Demucs">Demucs</option>
+      </select>
+      <button class="btn tiny" type="button" id="catRefresh" title="連網向 audio-separator 抓最新的模型目錄">🔄 重新整理清單</button>
+    </div>
+    <p class="hint" id="catInfo">載入中…</p>
+    <div class="dlg-body addm-list" id="catList"></div>
+    <p class="hint"><b>SDR 越高伴奏越乾淨</b>（內建平衡檔 12.6、極速檔 9.0）。速度與顯示卡記憶體用量差很多，建議先試一首。</p>
+  </div>
+
+  <!-- 語音辨識：HuggingFace 上的 Whisper 架構模型 -->
+  <div class="addm-pane hidden" data-pane="asr">
+    <p class="hint">可加入 HuggingFace 上 <b>Whisper 架構</b>的模型，<b>不需要寫程式</b>；其他架構要寫程式才接得上。</p>
+    <label class="field"><span>HuggingFace 模型代號</span>
+      <span class="row" style="gap:6px">
+        <input type="text" id="asrRepo" placeholder="例：openai/whisper-large-v3" autocomplete="off" spellcheck="false">
+        <button class="btn" type="button" id="asrInspect">檢查</button>
+      </span></label>
+    <div id="asrResult" class="addm-result hidden" aria-live="polite"></div>
+    <div id="asrForm" class="hidden">
+      <label class="field"><span>顯示名稱</span>
+        <input type="text" id="asrName" autocomplete="off" spellcheck="false" maxlength="80"></label>
+      <div class="field"><span>適用語言<span class="hint">（只是標示，方便自己記得；不會限制使用）</span></span>
+        <div class="row addm-langs" id="asrLangs">
+          <label><input type="checkbox" value="zh" checked> 中文</label>
+          <label><input type="checkbox" value="en"> 英文</label>
+          <label><input type="checkbox" value="ja"> 日文</label>
+          <label><input type="checkbox" value="ko"> 韓文</label>
+          <label><input type="checkbox" value="auto"> 自動偵測</label>
+        </div></div>
+      <p class="hint">台語歌一律使用 Breeze-ASR-26（選了其他模型也會被換成它）。</p>
+      <div class="row" style="justify-content:flex-end">
+        <button class="btn primary" type="button" id="asrAdd">＋ 加入清單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 歌詞對齊：說明為什麼不能從介面加 -->
+  <div class="addm-pane hidden" data-pane="align">
+    <p><b>歌詞對齊模型沒辦法從介面新增。</b></p>
+    <p class="hint">每個對齊器的前後處理都不同，換模型一定要寫程式接上。</p>
+    <p class="hint">內建的 <b>ctc-forced-aligner</b> 已支援中、英、日、韓。要接新的對齊器：在
+      <code>app/core/providers/local/</code> 新增實作、登錄到 <code>AI模型/models_registry.yaml</code>、
+      加進 <code>s6_align.py</code> 的 <code>IMPLEMENTED_ALIGNERS</code>。</p>
+    <p class="hint">另外，本頁下方的「線上 API」可以接雲端的語音辨識服務（OpenAI 相容格式）。</p>
+  </div>
+
+  <p class="hint err hidden" id="addmErr"></p>
+  <div class="row" style="justify-content:flex-end;margin-top:12px">
+    <button class="btn" type="button" id="addmClose">關閉</button>
+  </div>
+</dialog>
+
+<!-- aria-live：成功、錯誤的通知螢幕閱讀器也聽得到（2026-10-17 harden；錯誤另加 role=alert，見 common.js 的 toast） -->
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/settings.js"></script>
+</body>
+</html>

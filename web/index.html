@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<!--
+  頁面一：製作頁（規格書 §7.2）
+
+  左欄十一個參數區塊、右欄預覽與進度。原生 HTML/JS，不需建置步驟。
+
+  ★輸入來源用「伺服器端檔案瀏覽器」而不是 <input type="file">★
+    瀏覽器的 file input 與拖放事件都給不出絕對路徑（安全限制），而後端
+    要的是路徑。上傳一整個資料夾的影片只為了讓後端讀得到位置，對本機
+    工具是荒謬的。伺服器就是使用者自己的電腦，直接瀏覽它才對。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KTV 影片製作</title>
+<!-- ★分頁圖示用 inline SVG，不放實體 favicon.ico★（2026-09-18）
+     瀏覽器每開一個分頁都會自動去要 /favicon.ico，沒有就是一條固定的
+     404 —— 功能沒事，但排查問題時多一層要過濾的雜訊。寫成 data URI
+     之後瀏覽器就不再去要那個路徑，也不必多一個二進位檔進版控。
+     ★`#` 必須寫成 %23★ 在 data URI 裡它是 fragment 的開頭，
+     沒編碼的話顏色會整段失效，圖示變成一個黑方塊。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <span class="brand">KTV 影片製作</span>
+  <nav>
+    <a href="/" aria-current="page">製作</a>
+    <a href="/editor.html">樣式設定</a>
+    <a href="/timeline.html">字幕時間軸</a>
+    <a href="/queue.html">批次佇列</a>
+    <a href="/settings.html">設定</a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="sys" id="sysinfo">—</span>
+  <!-- 使用說明書（2026-10-23）：跟主題鈕同高，不加高頁首 -->
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" title="使用說明（中文／English）">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+</header>
+
+<!-- 頁名給螢幕閱讀器（視覺上頁首已經標出目前在哪一頁，2026-10-16 harden） -->
+<h1 class="sr-only">製作</h1>
+<div class="layout" role="main">
+  <!-- 環境檢查：只有「擋住製作」的項目才出現（2026-10-17，onboard 方案 B；common.js 的 initEnvLine） -->
+  <div class="env-line hidden" id="envLine" role="alert"></div>
+
+<!-- ════════════ 左欄：參數 ════════════ -->
+<div class="col">
+
+  <!-- ★表單目前是誰的設定★（2026-09-25 使用者要求「選到做過的歌時，自動把
+       表單填成那首歌原本的設定」）。選到做過的歌、或在工作區清單點了一首時，
+       說清楚「表單帶入的是哪一首」「送出後會換掉什麼」。內容由 index.js 的
+       renderFormSource() 填；沒有焦點歌曲時整列藏起來。
+       ★放在左欄最上面★ 它說的是整張表單，不是某一個區塊。 -->
+  <div class="form-source hidden" id="formSource" role="status" aria-live="polite">
+    <div id="fsText"></div>
+    <div class="row">
+      <button class="btn tiny" id="fsDefaults" type="button"
+              title="這一首改用這一頁的預設值，送出後會把它的製作頁設定全部換成畫面上的值">
+        改用我的預設值</button>
+      <button class="btn tiny" id="fsDiscard" type="button"
+              title="把你在這頁改過的欄位還原成上面說的那組設定">
+        ↺ 捨棄我的修改</button>
+      <!-- 在工作區清單點了一首歌時才出現：直接沿用它記錄的來源，
+           不必再去檔案總管找一次原檔（2026-09-26 使用者回報）。
+           ★只加進已選清單，不直接開跑★ 製作會吃幾分鐘 GPU、也會覆蓋
+           既有成品 —— 這種事讓使用者自己按最後那顆「開始製作」。 -->
+      <button class="btn tiny" id="fsReuse" type="button">🔄 重做這首</button>
+      <!-- 在工作區點了一首時，原本的已選清單與表單先收起來（2026-10-11），這顆放回來 -->
+      <button class="btn tiny hidden" id="fsRestore" type="button"
+              title="把剛才的已選清單、貼的歌詞與改過的欄位放回來">↩ 放回</button>
+    </div>
+  </div>
+
+  <!-- ══ 基本設定：永遠攤開 ══（2026-10-16 impeccable distill，使用者定案）
+       原本左欄 11 張卡片平鋪（約 3000px），一般使用者不知道從哪開始、哪些可以不管。
+       改成兩層：這一組是「做一首歌一定要決定的事」，照做的順序排、有編號；
+       用不到的設定收進下面的「進階設定」。
+       ★語言留在這一層★ 台語歌不手動選「台語」會對不準（自動偵測認不出台語）。
+       ★效能檔位留在這一層、模型名稱照樣顯示★（使用者要求）。
+       ★背景／原片字幕也在這一層★ 但照舊「用得到才攤開」（renderSourceCards）。
+       ★歷史★ 2026-09-26 起曾分成「素材與運算／成品外觀」兩組並排；2026-10-16 改成本結構。 -->
+  <div class="group">
+  <h2 class="group-title">基本設定</h2>
+  <!-- ★兩條獨立直欄★（2026-10-16 晚，使用者選方案 A）寬螢幕排兩欄時，原本是「一列兩張、對齊頂端」，
+       旁邊那張比較高，矮的那張底下就空一大塊。改成左 1–4、右 5–8 各自往下疊，沒有空洞；
+       照編號由左欄讀到右欄。窄螢幕時兩欄上下接著，順序不變。 -->
+  <div class="gcol">
+  <!-- 1. 製作模式 ★排在最前面★（2026-09-18 使用者要求）
+       它是整頁的總開關：選「極速雙音軌」時，歌詞來源、語言、字幕樣式、
+       KTV 特效四塊會整個收起來。先決定模式，後面要填什麼才會一次到位 ——
+       排在輸入來源與歌詞來源後面的話，使用者可能已經挑好歌詞檔，
+       切成模式一才發現那一塊根本用不到。 -->
+  <section class="card">
+    <h2><span class="n">1</span>製作模式</h2>
+    <div class="body">
+      <div class="seg big" id="mode">
+        <button data-v="fast"><b>⚡ 極速雙音軌</b><small>不燒字幕，適合原片已有歌詞</small></button>
+        <button data-v="full" aria-pressed="true"><b>🎤 完整 KTV</b><small>逐字動態歌詞</small></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 輸入來源 -->
+  <section class="card">
+    <h2><span class="n">2</span>輸入來源</h2>
+    <div class="body">
+      <!-- 本機檔案：叫 Windows 原生對話框（伺服器就是這台電腦）-->
+      <div class="row">
+        <button class="btn primary" id="pickFiles">📄 選擇檔案…</button>
+        <button class="btn" id="pickFolder">📁 選擇資料夾…</button>
+      </div>
+
+      <!-- 線上影片連結 -->
+      <div class="row">
+        <input type="text" id="urlInput" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="或貼上影片網址（YouTube、Bilibili…），按 Enter">
+        <button class="btn" id="urlAdd">加入</button>
+      </div>
+      <!-- ★下載畫質★（2026-10-08 使用者要求）只影響線上連結，本機檔案用不到。
+           初始值是設定頁的「預設下載畫質」；這裡改的只算這一次。
+           選項與後端 download.QUALITIES 一致（scripts/test_download_quality.py 會比對）。
+           做過的連結換畫質只重抓影片、不重跑 AI（runner／s1_ingest 的 requality）。 -->
+      <!-- ★下載影片或只要音樂★（2026-10-08 使用者要求，預設影片）只要音樂時畫質用不到，
+           選單停用；畫面改用「背景」區塊的樣式合成（與 mp3 相同）。 -->
+      <div class="row dl-quality-row">
+        <span class="hint">下載</span>
+        <div class="seg compact" id="dlKind" role="group" aria-label="下載影片或只要音樂">
+          <button type="button" data-v="video" aria-pressed="true">🎬 影片</button>
+          <button type="button" data-v="audio" aria-pressed="false">🎵 只要音樂</button>
+        </div>
+        <label class="hint" for="dlQuality">畫質</label>
+        <select id="dlQuality" style="width:auto">
+          <option value="best">影片最高畫質</option>
+          <option value="2160">2160p（4K）</option>
+          <option value="1440">1440p（2K）</option>
+          <option value="1080" selected>1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+        <span class="hint" id="dlQualityHint"></span>
+      </div>
+      <p class="hint">
+        支援 YouTube、Bilibili 等網站；歌名歌手自動抓。線上連結的歌詞請選「自動線上搜尋」或「AI 聽寫」。
+      </p>
+
+      <!-- ★內建的檔案瀏覽器已移除★（2026-09-18 使用者要求）
+           當初需要它，是因為瀏覽器的 file input 給不出絕對路徑，而後端的
+           Pipeline 要的是路徑。後來加了 `/api/pick` —— 由**後端開原生系統
+           對話框**，回傳的就是絕對路徑，上面那兩顆按鈕走的正是這條路，
+           內建瀏覽器就成了重複的入口。 -->
+
+      <div class="picked" id="picked"></div>
+      <p class="hint" id="pickedHint">尚未選擇任何檔案。</p>
+    </div>
+  </section>
+
+  <!-- 3. 歌詞來源 ★緊接在輸入來源之後★（2026-09-18 使用者要求）
+       原本排在第 5 個。歌詞跟「選哪個檔案」是同一件事的兩半 ——
+       尤其線上連結沒有同名歌詞檔可配，非得在這裡就決定來源不可，
+       排在效能檔位與 AI 模型後面等於要使用者先跳過兩個不相干的區塊。 -->
+  <section class="card mode-full" id="cardLyrics">
+    <h2><span class="n">3</span>歌詞來源</h2>
+    <div class="body">
+      <div class="seg" id="lyricsSource">
+        <button data-v="auto" aria-pressed="true">自動線上搜尋</button>
+        <button data-v="manual">自備歌詞檔</button>
+        <button data-v="asr">AI 聽寫</button>
+      </div>
+      <p class="hint" id="lyricsHint"></p>
+
+      <!-- ★合唱歌曲自動標記聲部★（2026-10-01 使用者要求，規格書 §6.4.14）
+           歌詞寫了「男：」「(女)」「合：」的對唱歌，S5 照標記標好聲部、把標記從
+           字幕移除。線上搜尋與自備歌詞都適用；AI 聽寫的歌詞不會有標記，所以
+           選 AI 聽寫時隱藏（index.js 的 render）。預設勾選：沒有標記的歌不受影響。 -->
+      <!-- ★勾選框一欄、文字一欄（.opt）★（2026-10-01 使用者回報「排列不整齊、文字太多」）
+           說明與子選項一律對齊上一層的**文字**，不各自寫縮排；說明只留一行，
+           細節放在滑鼠停留的提示（title）裡。 -->
+      <div id="autoSingerWrap" class="opt" style="margin-top:10px">
+        <input type="checkbox" id="autoSinger" checked>
+        <label for="autoSinger" style="font-weight:600"
+               title="獨唱歌不受影響（歌詞裡沒有標記就什麼都不動）">合唱歌曲自動標記聲部</label>
+        <p class="hint">照歌詞的「男：」「(女)」「合：」分色，並移除標記</p>
+        <!-- ★這首是合唱歌：依聲音判斷★（2026-10-01，§6.4.15 情況二）
+             「是不是合唱歌」用聲音判斷不出來（獨唱歌也會被判出兩種聲音），使用者
+             定案只看這裡手動指定。歌詞標記優先，聲音只補沒標到的行。 -->
+        <div class="opt">
+          <input type="checkbox" id="singerFromAudio">
+          <label for="singerFromAudio"
+                 title="用聲紋挑出這首歌較準的男女聲分離模型來判斷；男女聲分離模型共約 1 GB，在「設定」頁下載">這首是合唱歌：沒標記的行依聲音判斷</label>
+          <p class="hint" id="singerFromAudioHint">約八到九成準，每首多約 3.5 分鐘</p>
+        </div>
+      </div>
+
+      <!-- 自備歌詞檔時：可以直接貼歌詞，不必先存成檔案 -->
+      <div id="pasteWrap" class="hidden">
+        <div class="row" style="justify-content:space-between">
+          <label for="lyricsPaste" class="hint" style="font-weight:600">
+            直接貼上歌詞（僅限單首）
+          </label>
+          <span class="spacer"></span>
+          <!-- ★清掉空白與標點★（2026-09-18 使用者要求）
+               從網頁複製來的歌詞常夾著全形空格與標點。那些字元會進到
+               S6 的逐字對齊（每一個都算一個 token，但唱的時候根本不發音），
+               也會讓 clip 掃描多切幾格。整理成一行一句最乾淨。 -->
+          <button class="btn" id="cleanLyrics" style="padding:3px 10px"
+                  title="去掉每一行裡的空白與標點符號，並移除空行（換行保留）">
+            🧹 去空白與標點
+          </button>
+          <button class="btn" id="pickLyricsFile" style="padding:3px 10px">改選歌詞檔…</button>
+        </div>
+        <textarea id="lyricsPaste" rows="8" spellcheck="false"
+          placeholder="一行一句，直接貼上即可。&#10;&#10;也支援帶時間戳的 LRC：&#10;[00:12.88]街燈一盞一盞亮起來&#10;[00:19.15]我們慢慢走回家"></textarea>
+        <p class="hint" id="pasteHint">
+          留空則使用<b>同名歌詞檔</b>。貼了內容就以貼上的為準。
+        </p>
+        <!-- 貼上的歌詞裡有「×2」「（重複副歌）」這類標記時的提醒（index.js 的
+             renderRepeatHint，2026-09-30）。判準在後端 repeat_marks.repeat_markers，
+             S5 之後的警告用同一支。 -->
+        <p class="hint warn hidden" id="repeatHint"></p>
+        <!-- 貼上的歌詞裡有聲部標記時：講會怎麼處理，或提醒勾選（index.js 的
+             renderSingerHint，2026-10-01）。判準在後端 singer_marks.summary。 -->
+        <p class="hint hidden" id="singerHint"></p>
+        <!-- 目前字幕字型畫不出來的字／符號（index.js 的 renderPasteGlyphHint，判準在後端 glyphcheck，2026-10-17） -->
+        <p class="hint warn hidden" id="pasteGlyphHint" style="white-space:pre-line"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 效能檔位 -->
+  <section class="card">
+    <h2><span class="n">4</span>效能檔位</h2>
+    <div class="body">
+      <div class="seg" id="profile">
+        <button data-v="speed">極速</button>
+        <button data-v="balanced" aria-pressed="true">平衡</button>
+        <button data-v="flagship">旗艦</button>
+      </div>
+      <div class="est" id="estimate"></div>
+      <!-- 檔位一次決定三個模型，不是只有人聲分離 -->
+      <table class="profile-models" id="profileModels"></table>
+      <p class="hint" id="profileHint"></p>
+
+      <details>
+        <summary class="hint" style="cursor:pointer">SDR 是什麼？</summary>
+        <p class="hint" style="margin:6px 0 0">
+          人聲分離的乾淨程度（單位 dB），<b>越大越好</b>：
+        </p>
+        <ul class="hint tips">
+          <li><b>9.0</b>：伴奏裡聽得到人聲殘影</li>
+          <li><b>12.6</b>：乾淨，一般聽不出殘留</li>
+          <li><b>12.98</b>：和 12.6 人耳幾乎分不出來</li>
+        </ul>
+        <p class="hint" style="margin:6px 0 0">
+          旗艦檔要 8 倍時間、差別幾乎聽不出來 —— <b>平衡檔就夠了</b>。
+        </p>
+      </details>
+    </div>
+  </section>
+
+  </div><!-- /左欄 1–4 -->
+  <div class="gcol">
+  <!-- 6. 語言 -->
+  <section class="card mode-full">
+    <h2><span class="n">5</span>語言</h2>
+    <div class="body">
+      <label class="field">
+        <select id="language">
+          <option value="auto">自動偵測</option>
+          <option value="zh">國語</option>
+          <option value="nan">台語</option>
+          <option value="yue">粵語</option>
+          <option value="en">英語</option>
+          <option value="ja">日語</option>
+          <option value="ko">韓語</option>
+        </select>
+      </label>
+      <!-- 貼上的歌詞看起來是台語、語言卻是「自動偵測」時的提醒（index.js 的
+           renderLangHint）。判準在後端 lang_guess.taigi_markers。 -->
+      <p class="hint warn hidden" id="langHint"></p>
+      <!-- ★檔名關鍵字判定現在對所有歌詞來源都有效，而且會傳到逐字對齊★
+           （2026-09-30）原本只有「AI 聽寫」會判定、結果也只給語音辨識用，S6 仍按
+           國語發音對齊；現在由 runner 在 S5 開頭定案、記進 S5 的 meta 給 S6 讀
+           （runner._resolve_language／_effective_language）。 -->
+      <!-- ★一般說明色，不用警示色★（2026-10-17 再評估）多數人用不到的情況常駐一段橘紅字，
+           像是出了什麼事。真的偵測到台語歌詞時，上面的 #langHint 才用警示色講 -->
+      <p class="hint">
+        ⚠ <b>台語歌請手動選「台語」</b>：自動偵測認不出台語，歌詞會對不準（常見第一句跑到前奏）。
+        檔名或資料夾含「台語」時會自動判定。
+      </p>
+    </div>
+  </section>
+
+  <!-- 7. 字幕樣式 -->
+  <section class="card mode-full">
+    <h2><span class="n">6</span>字幕樣式</h2>
+    <div class="body">
+      <div class="themes" id="themes"></div>
+      <p class="hint">更細的字型、顏色、位置調整在<a href="/editor.html">樣式設定</a>頁。</p>
+    </div>
+  </section>
+
+  <!-- 9. 背景（純音訊來源才有意義）-->
+  <section class="card" id="cardBackground">
+    <h2><span class="n">7</span>背景</h2>
+    <div class="body">
+      <!-- ★背景樣式的縮圖卡由 /api/backgrounds 動態產生★（2026-10-04，13 款）
+           名單只在 app/core/bg_styles.py 定義一次，這裡不寫死任何樣式。
+           整個 #background 是一個分段選擇（segment 用事件委派，動態加的卡也收得到點擊）；
+           「自訂檔案」也是其中一顆，data-v="custom"。 -->
+      <!-- ★畫面上要不要出現專輯封面★（2026-10-04 使用者要求：有些人只要單純的背景）
+           不勾＝完全不含封面的任何東西（封面卡、黑膠標籤、取自封面的模糊或配色背景
+           都改用內建預設背景）。說明由 renderBgCoverHint() 依目前選的樣式寫。
+           ★放在這一區最上面★（使用者要求）先決定要不要封面，再挑背景 —— 縮圖也會
+           跟著這個勾選換成有／沒有封面的樣子。
+           ★新的歌預設不勾★（2026-10-11 使用者要求）。做過的歌照它自己存的值帶入（FORM_FIELDS 的
+           show_cover.set），所以舊歌不受影響。CLI 的 --show-cover 預設也是 off；JobSpec 的預設
+           仍是顯示（2026-10-04 之前的 job.json 沒有這個欄位，要維持當時的畫面）。 -->
+      <div class="opt" style="margin-bottom:10px">
+        <input type="checkbox" id="showCover">
+        <label for="showCover" style="font-weight:600">顯示專輯封面</label>
+        <p class="hint" id="bgCoverHint">畫面中間的正方形封面</p>
+      </div>
+      <!-- ★背景配色★（2026-10-04 使用者要求「這些背景都是紅紫色系，請提供調色盤」）
+           自動／八組預設漸層／自訂（2–3 個顏色）。由 common.js 的 initPalettePicker 畫，
+           預設組的名單由 /api/backgrounds 給。放在收合區塊外面，不用展開就能換顏色。 -->
+      <div class="bg-palette">
+        <div class="bg-group-title">背景配色</div>
+        <div id="bgPalette"></div>
+        <p class="hint" id="bgPaletteHint" style="margin:6px 0 0"></p>
+      </div>
+      <!-- ★預設收起來★（2026-10-04 使用者要求：13 張卡片攤開版面太亂）
+           收起時只留一列「目前選的是哪一款」（縮圖＋名稱），點一下才展開挑選。
+           內容由 index.js 的 renderBgSummary() 依目前的選擇填。「顯示專輯封面」與
+           自訂檔案的路徑放在收合區塊外面 —— 那兩樣不必展開也要看得到。 -->
+      <details class="bg-fold" id="bgFold">
+        <summary class="bg-summary">
+          <img id="bgCurThumb" alt="">
+          <span class="bg-cur"><span class="hint">目前</span><b id="bgCurName">—</b></span>
+          <span class="bg-fold-hint"><span class="when-closed">展開挑選 ▾</span><span class="when-open">收起 ▴</span></span>
+        </summary>
+        <div class="bg-picker bg-scroll" id="background">
+          <div class="bg-group-title">動態<span class="hint" style="font-weight:400">　滑鼠移到卡片上可以看動態效果</span></div>
+          <div class="bg-grid" id="bgGridDynamic"></div>
+          <div class="bg-group-title">世界風景照<span class="hint" style="font-weight:400">　每張 10 秒輪播，五大洲＋台灣，六組照片互不重複（公有領域／CC0，可公開上傳）</span></div>
+          <div class="bg-grid" id="bgGridScenery"></div>
+          <div class="bg-group-title">靜態</div>
+          <div class="bg-grid" id="bgGridStatic"></div>
+          <button type="button" class="btn bg-custom-btn" data-v="custom" aria-pressed="false">🗂 自訂圖片或影片…</button>
+        </div>
+      </details>
+      <div class="field hidden" id="bgCustomWrap">
+        <span>圖片或影片</span>
+        <div class="row">
+          <input type="text" id="bgCustom" placeholder="尚未選擇" readonly>
+          <button class="btn" id="pickBg">瀏覽…</button>
+        </div>
+      </div>
+      <p class="hint">只有<b>純音訊來源</b>會用到 —— 有畫面的影片直接沿用原片。</p>
+    </div>
+  </section>
+
+  <!-- 10. 原片字幕（有畫面的來源才有意義）-->
+  <section class="card" id="cardHardsub">
+    <h2><span class="n">8</span>原片字幕</h2>
+    <div class="body">
+      <div class="seg" id="hardsub">
+        <button data-v="keep" aria-pressed="true">原樣保留</button>
+        <button data-v="band">模糊字幕帶</button>
+        <button data-v="full">整格模糊</button>
+      </div>
+      <!-- 註：「模糊範圍」原本在這裡，2026-09-18 依使用者要求移到
+           **樣式設定頁**的「原片字幕模糊化」區塊，連同模糊強度與羽化
+           一起調。理由與提示燈、資訊卡同一條：「要調成多少」是看畫面
+           決定的，而那一頁才看得到畫面。這裡只留三選一的模式。-->
+      <p class="hint" id="hardsubHint"></p>
+    </div>
+  </section>
+  </div><!-- /右欄 5–8 -->
+  </div><!-- /基本設定 -->
+
+  <!-- ══ 進階設定：預設收合、記得上次的狀態 ══（2026-10-16 使用者定案）
+       收合時 summary 那一行寫出目前的值（index.js 的 renderAdvSummary），
+       不打開也知道「現在用的是什麼」；展開與否記在 localStorage（ktv-adv-open）。
+       ★卡片沒有編號★ 它們不是要照順序做的步驟。 -->
+  <details class="adv-group" id="advGroup">
+    <summary class="adv-summary">
+      <span class="group-title">進階設定</span>
+      <span class="adv-note">都已用推薦值，一般不需要改</span>
+      <span class="adv-cur" id="advSummary"></span>
+      <span class="adv-fold"><span class="when-closed">展開 ▾</span><span class="when-open">收起 ▴</span></span>
+    </summary>
+    <div class="group adv-body">
+  <!-- ★兩條獨立直欄★（2026-10-20，同基本設定的方案 A）原本是「一列兩張、對齊頂端」：
+       「運算裝置與伴奏」比旁邊的「AI 模型」矮，底下空一大塊（使用者截圖回報）。
+       改成左欄（運算裝置與伴奏、KTV 特效）、右欄（AI 模型、輸出設定）各自往下疊；
+       寬螢幕的位置跟原本一樣。窄螢幕時兩欄上下接著。 -->
+  <div class="gcol">
+  <!-- 運算裝置與伴奏（2026-10-16 從「效能檔位」拆出來放進進階）
+       一般使用者不需要動：裝置「自動」會挑 GPU、伴奏預設不保留和聲（＝改版前的伴奏）、
+       「對齊時只聽主唱」實測跟不勾差不多。欄位與 id 都沒變，index.js 照舊讀寫。 -->
+  <section class="card">
+    <h2>運算裝置與伴奏</h2>
+    <div class="body">
+      <div class="field">
+        <span>運算裝置</span>
+        <div class="seg" id="device">
+          <button data-v="auto" aria-pressed="true">自動</button>
+          <button data-v="cuda">強制 GPU</button>
+          <button data-v="cpu">強制 CPU</button>
+        </div>
+        <p class="hint" id="deviceHint"></p>
+      </div>
+      <!-- ★主唱／和聲再分離★（2026-10-10，規格書 §4.4.3，參考 karaoke-gen）
+           把分離出來的人聲再拆成主唱與和聲。兩個勾選框共用同一次拆分（有快取）。
+           ★伴奏保留和聲★ 兩種模式都適用（模式一也有伴奏軌）；
+           ★對齊時只聽主唱★ 只有完整 KTV 用得到（mode-full，模式一會藏起來）。 -->
+      <!-- ★伴奏要不要留和聲：兩個選項並列★（2026-10-10 使用者要求）原本是一個勾選框，
+           看不出「不勾＝跟以前一樣」。改成二選一，預設「不保留」＝改版前的伴奏。 -->
+      <div class="field" style="margin-top:10px">
+        <span>伴奏</span>
+        <div class="seg" id="keepBacking"
+             title="保留和聲：把原曲的和聲加回伴奏（台灣 KTV 伴奏的常見做法）。改了只重做伴奏，歌詞與時間不動">
+          <button data-v="off" aria-pressed="true">不保留和聲（預設）</button>
+          <button data-v="on">保留和聲</button>
+        </div>
+        <p class="hint" id="keepBackingHint"></p>
+      </div>
+      <div class="opt mode-full">
+        <input type="checkbox" id="alignOnLead">
+        <label for="alignOnLead"
+               title="對齊與人聲偵測只聽主唱。20 首人工標注實測：整體與不勾差不多（國語完全相同、台語略差），只在和聲被當成歌詞時才可能有幫助。改了會重新對齊，時間軸頁手動調過的時間會被蓋掉">對齊時只聽主唱</label>
+        <p class="hint" id="alignOnLeadHint">實測準確度與不勾差不多，預設不勾</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. KTV 特效 -->
+  <section class="card mode-full">
+    <h2>KTV 特效</h2>
+    <div class="body switches">
+      <div>
+        <label for="countdown">進歌提示燈</label>
+        <!-- ★「四點」改叫「符號」★（2026-09-18 使用者要求）符號本身在
+             樣式設定頁可以自訂（預設 ●○，也可以換成 ★☆ 之類），
+             寫死「四點」會讓人以為只有那一種。 -->
+        <select id="countdown" style="width:auto">
+          <option value="dots">符號</option>
+          <option value="number">數字</option>
+          <option value="off">關閉</option>
+        </select>
+      </div>
+      <!-- 註：「倒數完再等（ms）」原本在這裡，2026-09-18 依使用者要求移除 ——
+           它與提示燈的樣式、符號、位置本來就該一起調，而那些全部在
+           **樣式設定頁**（那一頁有即時預覽，「要設多少」是主觀感受、必須試）。
+           留兩個入口只會讓人不確定哪一個才算數。欄位本身仍在 JobSpec 上。 -->
+      <div><label for="infocard">前奏資訊卡</label><input type="checkbox" id="infocard" checked></div>
+      <!-- 資訊卡的位置與文字樣式在「樣式設定」頁的獨立區塊裡（隨主題走）。
+           這裡只留「要不要顯示」這個開關。-->
+      <div><label for="dualLine">雙行顯示</label><input type="checkbox" id="dualLine" checked></div>
+    </div>
+  </section>
+
+  </div><!-- /進階左欄 -->
+  <div class="gcol">
+  <!-- 5. AI 模型（進階）-->
+  <section class="card">
+    <h2>AI 模型</h2>
+    <div class="body">
+      <label class="field"><span>人聲分離</span>
+        <select id="separatorModel"></select></label>
+      <p class="hint" id="separatorModelHint"></p>
+
+      <!-- ★這兩項只有模式二用得到★ 模式一不跑 S5–S7，render() 會停用它們 -->
+      <label class="field lyrics-model"><span>語音辨識</span>
+        <select id="asrModel"></select></label>
+      <p class="hint" id="asrModelHint"></p>
+
+      <label class="field lyrics-model"><span>歌詞對齊</span>
+        <select id="alignerModel"></select></label>
+      <p class="hint" id="alignerModelHint"></p>
+
+      <p class="hint hidden" id="fastModelNote">
+        ⚡ 極速模式不做歌詞，<b>語音辨識</b>與<b>歌詞對齊</b>已停用（選的值會保留）。
+      </p>
+
+      <ul class="hint tips">
+        <li>三類可自由搭配；選單標了各檔位的預設、耗時與 SDR。</li>
+        <li>標「尚未實作」的仍可選，執行時會自動換成同類可用的模型。</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 11. 輸出設定 -->
+  <section class="card">
+    <h2>輸出設定</h2>
+    <div class="body">
+      <label class="field"><span>容器</span>
+        <select id="container">
+          <option value="mkv">MKV（內建，推薦：可切換音軌、原音無損）</option>
+          <option value="mp4">MP4（相容性最好，但多數播放器不給切軌）</option>
+        </select></label>
+      <!-- 音軌順序（2026-09-24）：第一條會設為預設播放 —— 有些點歌機、電視
+           只播第一條、不能切軌，這個選項就是為那種播放環境留的。
+           選了會記住（存在這台電腦的 使用者偏好.yaml），下一首沿用。 -->
+      <label class="field"><span>音軌順序</span>
+        <select id="trackOrder">
+          <option value="instrumental_first">第一音軌＝純伴奏、第二音軌＝原始音軌（內建）</option>
+          <option value="original_first">第一音軌＝原始音軌、第二音軌＝純伴奏</option>
+        </select></label>
+      <p class="hint" id="trackOrderHint">第一音軌是打開時預設播放的那條；只能播第一條的播放器（部分點歌機、電視）請把要唱的放第一。會記住選擇。</p>
+      <label class="field"><span>解析度</span>
+        <!-- ★內建「跟原片一樣」★（2026-10-08 使用者要求：下載 2K／4K，成品就是 2K／4K）
+             算法在 s8_render.target_size：完整 KTV 至少 1080p、最高 4K，純音訊 1080p -->
+        <select id="resolution">
+          <option value="source" selected>跟原片一樣（內建）</option>
+          <option value="720p">720p</option>
+          <option value="1080p">1080p</option>
+          <option value="1440p">1440p（2K）</option>
+          <option value="4k">4K</option>
+        </select></label>
+      <ul class="hint tips" id="resolutionHint">
+        <li>「跟原片一樣」：下載 4K 成品就是 4K（最高 4K；完整 KTV 至少 1080p）。</li>
+        <li>超過 1080p 會改用較新的壓縮格式（HEVC），檔案較小，4K 電視可以播。</li>
+      </ul>
+      <div class="field"><span>輸出資料夾</span>
+        <div class="row">
+          <input type="text" id="outputDir" autocomplete="off" spellcheck="false" placeholder="（預設：專案的 輸出/ 資料夾）">
+          <button class="btn" id="pickOut">瀏覽…</button>
+        </div>
+      </div>
+      <div class="switches">
+        <div><label for="exLrc" title="一般播放器與手機能讀的同步歌詞檔（.lrc），沒有 KTV 特效">附加 LRC 歌詞檔</label><input type="checkbox" id="exLrc"></div>
+        <div><label for="exAss" title="含逐字變色等 KTV 特效的字幕檔（.ass），可以拿到其他軟體再編輯">附加 ASS 字幕檔</label><input type="checkbox" id="exAss"></div>
+        <div><label for="exMp3">附加伴奏 MP3</label><input type="checkbox" id="exMp3"></div>
+      </div>
+      <div><label for="overwrite">覆蓋既有輸出</label> <input type="checkbox" id="overwrite"></div>
+    </div>
+  </section>
+  </div><!-- /進階右欄 -->
+    </div>
+  </details>
+
+</div>
+
+<!-- ════════════ 右欄：預覽與進度 ════════════ -->
+<div class="col sticky">
+  <section class="card">
+    <h2>預覽</h2>
+    <div class="body">
+      <div class="stage" id="stage">
+        <!-- ★controlsList 拿掉原生選單裡的「下載」與全螢幕★（2026-09-18）
+             ·「下載」對本機工具沒有意義：檔案就在使用者自己的硬碟上，
+               而且那支 preview.mp4 是**沒有音訊、字幕也還沒燒進去**的
+               中間產物，下載下來只會是一支啞巴無字幕影片。
+             · 全螢幕另外由右上角那顆自訂鈕接手（原生的會只放大 video，
+               字幕在別的 canvas 上，會整個不見）—— 這個屬性比 CSS 藏
+               偽元素可靠，兩層都留著。 -->
+        <!-- ★子母畫面一併禁用★（2026-09-18 使用者確認）
+             PiP 只播 <video> 本身，而字幕是 JASSUB 疊在**另一張 canvas**
+             上的 —— 跟全螢幕同一個根因。差別在全螢幕還能改成放大容器，
+             PiP 沒有這條退路：它只收 video 的畫面。
+             ★要讓 PiP 有字幕，唯一的路是自己合成一條新串流★ 但主執行緒
+             **讀不到 JASSUB 那張畫布**（transferControlToOffscreen 之後
+             getContext 直接拋錯，drawImage 拿到的是空的 placeholder，
+             實測疊上去 0 個像素改變）。得先把渲染從 worker 搬回主執行緒
+             才做得到，代價與效益不成比例（實測記於規格書 §7.2）。 -->
+        <video id="video" controls controlsList="nodownload nofullscreen"
+               disablePictureInPicture playsinline preload="metadata"></video>
+        <!-- class="ob"＝空狀態（字幕樣式示範＋三步驟），內容由 index.js 的 renderEmptyStage 畫；
+             下面兩行是 JS 還沒跑時的 fallback -->
+        <div class="placeholder ob" id="stagePlaceholder">
+          尚未有可預覽的成品。<br>製作完成後這裡會顯示預覽底片與字幕。
+        </div>
+      </div>
+
+      <!-- ★兩條音軌各自一個元素，同時載入、同時播放，切換只換 muted★
+           原本是單一元素換 src —— 那會重新下載整個檔案
+           （instrumental.flac 46 MB、source.mp4 38 MB），切軌要卡好幾秒才
+           回得來。詳見 index.js 的 setTrack。
+           ★位置在舞台正下方★ 模式一沒有預覽底片，那時會給伴奏這條加上
+           controls 當播放器兼主時鐘，所以它得長在使用者看得到的地方。 -->
+      <audio id="audioInst" preload="auto"></audio>
+      <audio id="audioOrig" preload="auto"></audio>
+
+      <!-- ★「開始製作」放在預覽的右下角★（2026-09-17 使用者要求）
+           原本擺在左欄最底下，設定一多就得捲到底才按得到；挪到這裡之後
+           它跟預覽、進度、工作區同在一個視線範圍內，而且右欄是 sticky 的，
+           左邊怎麼捲都按得到。 -->
+      <div class="row">
+        <button class="btn" id="trkInst" aria-pressed="true" disabled>純伴奏</button>
+        <button class="btn" id="trkOrig" aria-pressed="false" disabled>原始音軌</button>
+        <!-- ★預覽播放速度★（2026-10-02 使用者要求）原本只有瀏覽器原生 ⋮ 選單裡的
+             「播放速度」，藏得很深；與樣式設定頁、字幕時間軸頁同一組倍速。
+             只影響預覽，不影響成品。行為在 index.js 的 wirePreviewSpeed -->
+        <!-- 2026-10-08 改成按了彈出面板（滑軌＋／−、每格 0.05×），與字幕時間軸頁的
+             打點區塊一致；三頁共用 web/ratectl.js -->
+        <span class="hint">速度</span><span id="speedCtl"></span>
+        <span class="hint" id="syncHint"></span>
+        <span class="spacer"></span>
+        <!-- ★只放圖示、文字收進 title★（2026-09-18 使用者要求）
+             圖示語彙與工作區清單那兩顆一致，換頁不必重新認：
+               📁 專案工作區（中間產物）　🎬 KTV 成品 -->
+        <button class="btn go-folder" id="openWorkDir"
+                title="開啟專案工作區資料夾（中間產物）"
+                aria-label="開啟專案工作區資料夾">📁</button>
+        <button class="btn go-folder" id="openOutDir"
+                title="開啟 KTV 成品所在的資料夾"
+                aria-label="開啟成品資料夾">🎬</button>
+      </div>
+      <!-- ★「開始製作」自己一整排、放大★（2026-10-16 impeccable critique，使用者定案「留在預覽下方但放大」）
+           原本跟音軌鈕擠在同一排右側、停用時是一塊淡色，新手看不出那是這一頁的主要動作，
+           也看不出為什麼按不下去。位置不變（右欄 sticky，左邊怎麼捲都按得到），
+           停用時的原因寫在正下方（#startHint，文字由 index.js 的 render 決定）。 -->
+      <button class="btn primary go-wide" id="start" disabled>開始製作</button>
+      <p class="hint go-hint" id="startHint">請先選擇至少一個檔案。</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>進度</h2>
+    <div class="body">
+      <div id="progressEmpty" class="hint">尚未製作。</div>
+      <div id="progressBox" class="hidden">
+        <!-- 一次送多首時，這裡列出整批的狀態。
+             ★沒有這條的話，第 2 首之後完全看不見★ 使用者實際回報過：
+             第一首做完之後畫面就停住了，看起來像沒有接著做，
+             但其實第二首跑了 85 秒然後在 S5 失敗 —— 只是事件被濾掉了。 -->
+        <div id="queueStrip" class="qstrip hidden"></div>
+        <div class="row" style="justify-content:space-between">
+          <b id="progTitle"></b><span class="hint" id="progElapsed"></span>
+        </div>
+        <div class="bar" style="margin:8px 0" id="progBarWrap" role="progressbar" aria-label="製作進度"
+             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="progBar" style="width:0%"></i></div>
+        <div class="hint" id="progMsg"></div>
+        <div class="stages" id="stageRows" style="margin-top:10px"></div>
+      </div>
+      <!-- 製作中才出現：一首歌要跑 2–9 分鐘，選錯設定不該只能乾等 -->
+      <div id="cancelBox" class="row hidden" style="margin-top:10px">
+        <!-- 製作中再排一首（2026-10-16 使用者要求）：只清左邊輸入，不動這裡的進度 -->
+        <button class="btn" id="queueNext">＋ 再排一首</button>
+        <button class="btn danger" id="cancelJob">取消製作</button>
+        <span class="hint">已完成的階段會保留，修正設定後可以續跑。</span>
+      </div>
+      <!-- 字幕疊不上去時的常駐提示。
+           ★不可以只用 toast★ toast 幾秒就消失，使用者回頭看只剩一個
+           沒有字幕的預覽，完全不知道發生過什麼事、也沒有補救手段。 -->
+      <div id="subsFail" class="row hidden" style="margin-top:10px">
+        <span class="hint err" id="subsFailMsg"></span>
+        <button class="btn" id="retrySubs">重新載入字幕</button>
+      </div>
+      <div id="doneBox" class="row hidden" style="margin-top:10px">
+        <button class="btn primary" id="newJob">＋ 製作下一首</button>
+        <!-- 🎹 打點對齊（§6.4.18）：AI 先整首對一次、停在預覽，等使用者打點。
+             只有那種狀態（job.awaiting_tap）才出現，由 setReRenderHint() 控制 -->
+        <a class="btn hidden" id="goTap" href="/timeline.html?mode=tap"
+                title="到字幕時間軸頁的打點模式，聽歌敲鍵盤標出每一句（或每個字）的開頭">🎹 去打點</a>
+        <a class="btn" id="goEditor" href="/editor.html">🎨 樣式設定</a>
+        <a class="btn" id="goTimeline" href="/timeline.html">⏱ 字幕時間軸</a>
+        <button class="btn" id="reRender"
+                title="只重跑字幕產生與壓制封裝，跳過人聲分離等 AI 階段">重新壓制</button>
+      </div>
+      <!-- ★按下去之前就要知道它會重跑什麼★ 使用者問過「重新壓制是什麼
+           意思」（2026-09-15）。真正想知道的是「會不會又等一次人聲分離」，
+           所以文案的重點放在**不會**重跑什麼。內容依模式而異，由
+           setReRenderHint() 填。 -->
+      <p class="hint hidden" id="reRenderHint" style="margin-top:6px"></p>
+      <div id="warnBox" class="hidden" style="margin-top:8px"></div>
+      <!-- S1 從檔名推測歌手／歌名時，這裡讓使用者確認或改正（§4.2）-->
+      <div id="metaFix" class="hidden" style="margin-top:8px">
+        <div class="row" style="gap:6px;flex-wrap:wrap">
+          <label class="hint" for="fixArtist" style="min-width:2.6em">歌手</label>
+          <input id="fixArtist" type="text" autocomplete="off" spellcheck="false" style="flex:1;min-width:8em">
+          <label class="hint" for="fixTitle" style="min-width:2.6em">歌名</label>
+          <input id="fixTitle" type="text" autocomplete="off" spellcheck="false" style="flex:1;min-width:8em">
+          <button class="btn" id="fixSwap" title="把歌手與歌名對調">⇄ 對調</button>
+          <button class="btn primary" id="fixSave">確認</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <!-- ★全選鈕放在標題列，不是放進下面的 selBar★（2026-09-16 使用者要求）
+         selBar 在「沒選任何東西」時整列是收起來的 —— 而那正是使用者想按
+         全選的時候。放進去等於永遠看不到。 -->
+    <!-- aria-label：標題裡有「全選」按鈕，不寫的話螢幕閱讀器會把標題唸成「工作區 全選」（2026-10-17 polish） -->
+    <h2 aria-label="工作區">工作區<span class="spacer"></span>
+      <button class="btn tiny" id="selAll"
+              title="選取清單上顯示的全部工作區，方便一次刪除；再按一次取消">全選</button></h2>
+    <div class="body">
+      <!-- 批次選取列。沒選任何東西時整列隱藏 —— 常態下不該有一排
+           永遠灰著的按鈕佔位置。 -->
+      <div class="row hidden" id="selBar" style="margin-bottom:8px;justify-content:space-between">
+        <span class="hint" id="selInfo"></span>
+        <span class="row" style="gap:6px">
+          <button class="btn" id="selNone" style="padding:2px 8px">取消選取</button>
+          <button class="btn danger" id="selDelete" style="padding:2px 8px">刪除選取的</button>
+        </span>
+      </div>
+      <div class="picked" id="jobList"></div>
+      <!-- 讀不到的資料夾（job.json 壞掉或 S1 中斷）—— 它們不會出現在上面
+           那份清單裡，但還佔著硬碟。不提一行的話使用者只能去檔案總管翻。 -->
+      <p class="hint hidden" id="unreadableRow" style="margin-top:8px"></p>
+      <!-- 下載暫存：S9 成功時本來就會自己清，這裡是給殘骸用的保險 -->
+      <div class="row" id="stagingRow" style="margin-top:10px;justify-content:space-between">
+        <span class="hint" id="stagingInfo"></span>
+        <button class="btn" id="clearStaging" disabled>清理下載暫存</button>
+      </div>
+    </div>
+  </section>
+</div>
+</div>
+
+<!-- aria-live：成功、錯誤的通知螢幕閱讀器也聽得到（2026-10-17 harden；錯誤另加 role=alert，見 common.js 的 toast） -->
+<div id="toasts" role="status" aria-live="polite"></div>
+<!-- 刪除工作區的確認對話框：由 delete-dialog.js 產生（2026-10-15，製作頁與批次佇列頁共用） -->
+
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/index.js"></script>
+</body>
+</html>

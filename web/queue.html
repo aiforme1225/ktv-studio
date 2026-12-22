@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+
+<!--
+
+  頁面三：批次佇列與工作日誌頁（規格書 §7.4）
+
+  ╔══════════════════════════════════════════════════════════════════════════╗
+
+  ║ 這一頁回答三個問題，由上而下排：                                          ║
+
+  ║   1.「現在在做什麼、還剩幾首」→ 佇列狀態列 ＋ 批次控制                    ║
+
+  ║   2.「某一首怎麼了、我能對它做什麼」→ 工作清單表格（每列六個操作）        ║
+
+  ║   3.「硬碟還剩多少、哪些能刪」→ 硬碟儀表板（§9.4）                        ║
+
+  ║                                                                          ║
+
+  ║ ★刪除工作區不在這一頁★ 那個操作不可逆（成品完全不可重生），它的           ║
+
+  ║   「先列清單再確認」對話框在製作頁，只維護一份 —— 破壞性操作最不該        ║
+
+  ║   有第二套實作，兩邊漂移的代價是刪錯東西。這裡的 ✕ 只把工作移出佇列       ║
+
+  ║   清單，不碰任何檔案。                                                    ║
+
+  ╚══════════════════════════════════════════════════════════════════════════╝
+
+-->
+
+<html lang="zh-Hant">
+
+<head>
+
+<meta charset="utf-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>批次佇列 — KTV 影片製作</title>
+<!-- ★分頁圖示用 inline SVG，不放實體 favicon.ico★（2026-09-18）
+     瀏覽器每開一個分頁都會自動去要 /favicon.ico，沒有就是一條固定的
+     404 —— 功能沒事，但排查問題時多一層要過濾的雜訊。寫成 data URI
+     之後瀏覽器就不再去要那個路徑，也不必多一個二進位檔進版控。
+     ★`#` 必須寫成 %23★ 在 data URI 裡它是 fragment 的開頭，
+     沒編碼的話顏色會整段失效，圖示變成一個黑方塊。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+
+</head>
+
+<body>
+
+<header class="topbar">
+
+  <span class="brand">KTV 影片製作</span>
+
+  <nav>
+
+    <a href="/">製作</a>
+
+    <a href="/editor.html">樣式設定</a>
+
+    <a href="/timeline.html">字幕時間軸</a>
+
+    <a href="/queue.html" aria-current="page">批次佇列</a>
+    <a href="/settings.html">設定</a>
+
+  </nav>
+
+  <span class="spacer"></span>
+
+  <!-- 使用說明書（2026-10-23）：跟主題鈕同高，不加高頁首 -->
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" title="使用說明（中文／English）">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+
+</header>
+
+<!-- 頁名給螢幕閱讀器（視覺上頁首已經標出目前在哪一頁，2026-10-16 harden） -->
+<h1 class="sr-only">批次佇列</h1>
+<div class="layout" role="main" style="grid-template-columns:minmax(0,1fr)">
+  <!-- 狀態改變時唸給螢幕閱讀器聽（queue.js 的 announceChanges；整張表每次重畫，不能直接把表設成 live） -->
+  <div class="sr-only" id="qLive" role="status" aria-live="polite"></div>
+
+  <!-- ═══════════ 佇列狀態列 ＋ 批次控制 ═══════════ -->
+
+  <section class="card">
+
+    <!-- ★標題就要說清楚資料來源★（2026-09-14）
+         上面五個數字算的是 worker 記憶體裡的「票」（重開伺服器就清空），
+         下面的工作清單算的是磁碟上的「工作區」（永久保存）。
+         2026-09-11 就有使用者問過「完成 3、清單卻只有 2 筆」，當時加了
+         底下那行小字說明；2026-09-14 又有人問「清單都完成、上面卻是 0」
+         —— **同一個困惑出現兩次，代表小字不夠**，寫進標題才看得到。 -->
+    <h2>佇列狀態<span class="hint">（本次啟動；沒做完的會保留）</span><span class="spacer"></span>
+
+      <span class="hint" id="policyHint"></span></h2>
+
+    <div class="body">
+
+      <div class="qstats" id="qStats"></div>
+
+      <!-- 上面五個數字算的是「票」，下面的工作清單算的是「工作區」，
+
+           單位不同、數字常常不一樣，這一行負責講清楚 -->
+
+      <p class="hint" id="qStatsNote" style="margin:2px 0 0"></p>
+
+      <div class="row" style="margin-top:4px">
+
+        <button class="btn" id="btnPause">⏸ 全部暫停</button>
+
+        <button class="btn" id="btnClear">🧹 清除已完成</button>
+
+        <button class="btn" id="btnRetry">↻ 重試所有失敗</button>
+
+        <span class="spacer"></span>
+
+        <span class="hint" id="pausedHint"></span>
+
+      </div>
+
+    </div>
+
+  </section>
+
+  <!-- ═══════════ 工作清單 ═══════════ -->
+
+  <section class="card">
+
+    <h2>工作清單<span class="hint">（磁碟上既有的工作區）</span><span class="spacer"></span>
+
+      <span class="hint" id="rowCount"></span></h2>
+
+    <!-- ★多選刪除★（2026-10-15 使用者要求比照製作頁）勾了才出現；確認對話框與製作頁共用
+         （delete-dialog.js），會列出刪哪些檔、多大，成品預設保留、製作中的跳過 -->
+    <div class="sel-bar hidden" id="qSelBar">
+      <span id="qSelCount"></span>
+      <button class="btn tiny danger" type="button" id="qSelDelete">🗑 刪除選取的工作區</button>
+      <button class="btn tiny" type="button" id="qSelClear">取消選取</button>
+    </div>
+
+    <div class="body" style="padding:0">
+
+      <!-- 品質欄怎麼看（2026-10-16 impeccable critique）：新手看到「待確認 113 處」會以為做壞了。
+           ★放在表格上方★（2026-10-17 再評估）放在表格下面時，人先看到一整欄數字才看到這句安撫 -->
+      <p class="hint" id="qualityNote" style="padding:10px 14px 8px;margin:0">
+        <b>品質</b>欄＝建議聽一下的行數（AI 對齊時沒把握的地方，大部分其實是對的）。
+        點進字幕時間軸頁按「▶ 快速檢查」，一行播完沒問題就按 Enter，很快就看完。
+      </p>
+      <div class="tbl-scroll">
+
+        <table class="tbl" id="jobTable">
+
+          <thead>
+
+            <tr>
+
+              <th class="pick-col"><input type="checkbox" id="qPickAll" title="全選／全不選（只選得到有工作區的列）"
+                  aria-label="全選"></th>
+              <th>歌名</th><th>歌手</th><th>模式</th><th>檔位</th>
+
+              <!-- 「目前階段」欄已併進「狀態」（2026-10-16，queue.js 的 statusLine） -->
+              <th style="min-width:120px">進度</th>
+
+              <th>已耗時</th><th>狀態</th>
+              <th title="還有幾處待確認：判準與字幕時間軸頁的「◀ ▶ 問題跳轉」相同，鎖定的字不算">品質</th>
+              <th>操作</th>
+
+            </tr>
+
+          </thead>
+
+          <tbody id="jobRows"></tbody>
+
+        </table>
+
+      </div>
+
+      <p class="hint" id="tblEmpty" style="padding:14px">載入中…</p>
+      <!-- 讀不到的資料夾：不在上面那張表裡，但還佔著硬碟 -->
+      <p class="hint hidden" id="unreadableRow" style="padding:0 14px 12px"></p>
+
+    </div>
+
+  </section>
+
+  </div>
+
+<!-- 失敗詳情／日誌 -->
+
+<dialog id="logDlg" class="dlg" style="max-width:760px" aria-labelledby="logTitle">
+
+  <h3 id="logTitle">工作日誌</h3>
+
+  <div id="logBody" class="log-body"></div>
+
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+
+    <button class="btn" type="button" id="logCopy">複製錯誤訊息</button>
+
+    <button class="btn primary" type="button" id="logClose">關閉</button>
+
+  </div>
+
+</dialog>
+
+<!-- 清理確認（沿用「先列清單再確認」的原則）-->
+
+<dialog id="cleanDlg" class="dlg" style="max-width:640px" aria-labelledby="cleanTitle">
+
+  <h3 id="cleanTitle">清理</h3>
+
+  <p class="hint" id="cleanSummary"></p>
+
+  <div id="cleanBody" class="log-body"></div>
+
+  <p class="hint err hidden" id="cleanWarn">⚠️ 會刪掉伴奏與原始來源：之後重壓要重跑人聲分離（3–5 分鐘），線上來源還要重新下載。</p>
+
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+
+    <button class="btn" type="button" id="cleanCancel">取消</button>
+
+    <button class="btn danger" type="button" id="cleanConfirm">確定清理</button>
+
+  </div>
+
+</dialog>
+
+<!-- aria-live：成功、錯誤的通知螢幕閱讀器也聽得到（2026-10-17 harden；錯誤另加 role=alert，見 common.js 的 toast） -->
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/queue.js"></script>
+
+</body>
+
+</html>
+

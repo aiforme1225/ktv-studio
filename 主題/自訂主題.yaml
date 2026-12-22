@@ -1,0 +1,116 @@
+# 使用者自訂字幕主題（樣式設定頁的「另存為自訂主題」寫進來的）
+# 欄位與 app/core/ass/themes.py 的 Theme 一一對應，可以直接手改。
+# 想搬到另一台電腦，複製這個檔案即可。
+
+themes:
+- id: custom_ktv
+  display_name: 經典KTV(大字)
+  font: jf-openhuninn-2.1
+  fontsize: 180
+  letter_spacing: 0
+  next_line_at: 0.3
+  bold: true
+  italic: false
+  outline: 5
+  shadow: 1.5
+  blur: 0
+  margin_v: 50
+  line_gap: 180
+  margin_h: 80
+  line_a_dx: 0
+  line_a_dy: 0
+  line_b_dx: 0
+  line_b_dy: 0
+  line_align: alternate
+  colors:
+    unsung: '#FFFFFF'
+    sung: '#3A2FC8'
+    outline: '#000000'
+    shadow: '#000000'
+    outline_sung: '#FFFFFF'
+    shadow_sung: null
+    outline_width: null
+  singers:
+    M:
+      unsung: '#FFFFFF'
+      sung: '#3a2fc8'
+      outline: '#000000'
+      shadow: '#000000'
+      outline_sung: '#FFFFFF'
+      shadow_sung: null
+      outline_width: null
+    F:
+      unsung: '#FFFFFF'
+      sung: '#e01f2d'
+      outline: '#000000'
+      shadow: '#000000'
+      outline_sung: '#FFFFFF'
+      shadow_sung: null
+      outline_width: null
+    MF:
+      unsung: '#FFFFFF'
+      sung: '#1fc42d'
+      outline: '#000000'
+      shadow: '#000000'
+      outline_sung: '#FFFFFF'
+      shadow_sung: null
+      outline_width: null
+  infocard_color: '#FFFFFF'
+  infocard_pos: bottom
+  infocard_font: ''
+  infocard_fontsize: 0
+  infocard_letter_spacing: 0
+  infocard_manual_pos: false
+  infocard_align: 5
+  infocard_x: 960
+  infocard_y: 540
+  infocard_line_gap: 1.25
+  infocard_lead_in_ms: 0
+  infocard_max_ms: 0
+  infocard_fade_ms: 0
+  infocard_always: false
+  infocard_show_credits: true
+  infocard_credits_lines: 1
+  infocard_outline: -1
+  infocard_outline_color: ''
+  infocard_title_font: ''
+  infocard_title_fontsize: 0
+  infocard_title_color: ''
+  infocard_title_dx: 0
+  infocard_title_dy: 0
+  infocard_title_spacing: 0
+  infocard_title_bold: -1
+  infocard_title_italic: -1
+  infocard_title_outline: -1
+  infocard_title_outline_color: ''
+  infocard_artist_font: ''
+  infocard_artist_fontsize: 0
+  infocard_artist_color: ''
+  infocard_artist_dx: 0
+  infocard_artist_dy: 0
+  infocard_artist_spacing: 0
+  infocard_artist_bold: -1
+  infocard_artist_italic: -1
+  infocard_artist_outline: -1
+  infocard_artist_outline_color: ''
+  infocard_credits_font: ''
+  infocard_credits_fontsize: 0
+  infocard_credits_color: ''
+  infocard_credits_dx: 0
+  infocard_credits_dy: 0
+  infocard_credits_spacing: 0
+  infocard_credits_bold: -1
+  infocard_credits_italic: -1
+  infocard_credits_outline: -1
+  infocard_credits_outline_color: ''
+  countdown_color: ''
+  countdown_fontsize: 0
+  countdown_anchor: line
+  countdown_with_line: true
+  countdown_dx: 0
+  countdown_dy: 0
+  countdown_align: 5
+  countdown_x: 960
+  countdown_y: 840
+  countdown_beats: 0
+  countdown_symbols: ''

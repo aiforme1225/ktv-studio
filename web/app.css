@@ -1,0 +1,2678 @@
+/* KTV 影片製作 — 共用樣式（規格書 §7.1）
+ *
+ * 三個頁面共用這一份。原生 CSS，不需要建置步驟（「雙擊即用」的定位）。
+ *
+ * 響應式斷點（§7.1）：
+ *   手機   < 768px    單欄堆疊
+ *   平板   768–1279   單欄但參數區可收合
+ *   桌機   ≥ 1280px   雙欄（左 38% 參數 / 右 62% 預覽）
+ */
+
+/* ── 主題變數：亮／暗跟隨系統，可手動覆寫（§7.1）──
+
+   ★暗色「午夜藍＋香檳金」、亮色「暖白＋炭黑＋亮黃」★（2026-10-16 使用者選定，impeccable colorize）
+   ・暗色：午夜海軍藍底（#0a0f1c／卡片 #10172a），主色香檳金 #d9b45a
+   ・亮色：參考 Dribbble「Crextio HR Dashboard」的配色（使用者指定，只換配色、圓角不變）——
+     背景左上冷灰漸層到右下奶油黃、卡片暖白、★炭黑＝實心的主要動作與目前頁面★、
+     ★亮黃＝選中的設定、進行中、進度條★（黃一律當「底」用、上面配深字 10.9:1；黃字放淺底讀不到）
+   ・兩個角色在暗色主題是同一個金色：
+       --accent（實心動作、目前頁、焦點框）　亮色炭黑／暗色金
+       --hl（選中、進行中、進度）　　　　　　亮色亮黃／暗色金
+       --hl-sel：選中分段的底要混多少 --hl（亮色 100% 實心黃、暗色 14% 淡金）
+       --hl-tint：「製作中」徽章的底（亮色 55%、暗色 16%）
+       --go-glow：「開始製作」呼吸光暈的顏色（亮色亮黃、暗色淺香檳金 —— 暗色若用 --hl 會跟金色按鈕同色、看不出光）
+   ・★「等你確認」改成橘色★ 原本的琥珀會跟金／黃撞色
+   ・質感：--bg-img（亮色漸層／暗色頂端藍光暈）、卡片頂緣 1px 內側高光（--card-hi）、
+     主按鈕由上往下微微變暗（見 button.btn.primary）
+   ・對比：所有文字 ≥4.5:1；徽章文字用 -ink（放在自己淡色底上的文字色，亮色比基本色深一階）
+
+   ★四個地方要一起改★ 跟隨系統的亮／暗（:root 與 media query）、手動指定的亮／暗
+   （data-theme）各一份，值必須相同。 */
+:root {
+  --bg: #ecece9; --panel: #fbfaf6; --panel-2: #efeeea;
+  --fg: #1f1f1f; --muted: #64625c; --line: #e4e1d8;
+  --accent: #262626; --accent-fg: #ffffff;
+  --hl: #f5cf4a; --hl-ink: #1f1f1f; --hl-sel: 100%; --hl-tint: 55%; --hl-solid-fg: #1f1f1f; --go-glow: #f5cf4a;
+  --ok: #047857; --warn: #c2410c; --err: #b91c1c;
+  --accent-ink: #262626; --ok-ink: #065f46; --warn-ink: #7c2d12; --err-ink: #991b1b;
+  --bg-img: linear-gradient(135deg, #e5e6e9 0%, #ecece9 45%, #f6edc8 100%);
+  --card-hi: inset 0 1px 0 rgba(255, 255, 255, .6);
+  --shadow: 0 1px 2px rgba(31, 31, 31, .05);
+  /* 「亮燈」（狀態徽章換成完成／預覽好了的那一刻）的光圈要混多少香檳金：
+     亮色 0%（純綠／橘）、暗色 35%（跟午夜藍＋金的主色呼應）。四個主題區塊都要有 */
+  --lamp-gold: 0%;
+  --radius: 10px;
+  /* ── 圓角刻度（2026-10-17，impeccable extract）──
+     原本散著 2／3／4／5／6／7／8／10／12／14／999 十一種值，收成五級；元件裡一律寫變數：
+       --r-xs   4px  鍵帽、程式碼、縮圖角落小標、細進度條
+       --r-sm   6px  清單列、縮圖、色票、小型按鈕組
+       --r-md   8px  按鈕、輸入框、浮層選單（相連按鈕群組的兩端也是這一級）
+       --radius 10px 卡片、對話框、橫幅（名稱沿用原本的 --radius，不改既有的七處）
+       --r-pill 999px 狀態徽章、膠囊
+     ★刻意不收的兩個★ 播放速度面板 12px（比照 YouTube 浮層）、打點舞台 14px（固定的深色 KTV 螢幕），
+     它們有自己的視覺語言，不跟主題走。 */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-pill: 999px;
+  /* ── 間距刻度（2026-10-17，impeccable layout／extract）──
+     原本 gap／padding／margin 散著 2–22 十幾種值（10 與 12、14 與 16 混用）。版面骨架統一用這幾級：
+       --sp-1 4px  說明緊貼它說明的控制項
+       --sp-2 8px  同一組裡的欄位之間
+       --sp-3 12px 卡片內的區塊之間、卡片內距（上下）
+       --sp-4 16px 卡片之間、欄與欄之間、卡片內距（左右）
+       --sp-6 24px 大區塊之間
+     ★只先收版面骨架★（頁面、欄、卡片）；按鈕、徽章內距那些微調之後碰到再收，不一次全改。 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  /* 浮在內容上方的東西（Toast、右鍵選單、說明框、換歌選單）共用一個陰影（2026-10-17 extract；
+     原本五種寫法）。不分亮暗：深色陰影在暗色底上本來就淡，亮色底上剛好 */
+  --shadow-pop: 0 6px 22px rgba(0, 0, 0, .2);
+
+  /* ── 動畫（2026-10-17，impeccable animate）──
+     ★動畫只用來交代「發生了什麼、現在在哪」★ 工具型介面，不做裝飾、不讓人等。
+     三種時長對應三種事：
+       --dur-fast  按到了（hover、按下、顏色切換）
+       --dur-base  狀態改變（徽章換狀態、對話框、收合區塊、Toast）
+       --dur-lamp  唯一的焦點時刻：一首歌做完時徽章亮一次燈
+     收起／關閉一律比打開快（各處另寫）。曲線一律「快出慢停」，不用彈跳。
+     不分亮暗主題，只寫這一份。 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-base: 220ms;
+  --dur-lamp: 900ms;
+
+  /* 字幕時間軸畫布上「和聲靜音」時段的顏色（editor-timeline.js 讀；不分亮暗，淡紫在兩種底上都分得出來） */
+  --tl-mute: #8b5cf6;
+
+  /* ── 版面寬度上限（五頁共用）──
+     2026-09-26 使用者回報「左右兩邊留太多空白」：原本寫死 1440px，
+     在 2033px 的視窗上左右各白掉約 280px，可用面積少了四分之一。
+     ★兩個頁面容器都吃這一個變數★（.layout 與 .editor-wrap）——
+     五頁只有這兩種容器，收斂成一處才不會再出現「某一頁寬度不一樣」
+     （2026-09-14 就踩過：同一份 HTML 在兩頁寬度差了 1000px）。
+     ★仍然保留上限、不寫 none★ 4K／超寬螢幕上整列拉到 3800px 時，
+     輸入框與說明文字會長到讀不動；2200px 讓 2560 寬的螢幕滿版，
+     又擋得住再往上的極端寬度。 */
+  --page-max: 2200px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0f1c; --panel: #10172a; --panel-2: #172036;
+    --fg: #e7ecf6; --muted: #9aa6bd; --line: #212b42;
+    --accent: #d9b45a; --accent-fg: #0a0f1c;
+    --ok: #34d399; --warn: #fb923c; --err: #f87171;
+    --hl: #d9b45a; --hl-ink: #ecd393; --hl-sel: 14%; --hl-tint: 16%; --hl-solid-fg: #0a0f1c; --go-glow: #ecd393;
+    --accent-ink: #ecd393; --ok-ink: #34d399; --warn-ink: #fdba74; --err-ink: #fca5a5;
+    --bg-img: radial-gradient(1400px 520px at 50% -240px, rgba(56, 120, 220, .16), transparent 70%);
+    --card-hi: inset 0 1px 0 rgba(255, 255, 255, .045);
+    --shadow: 0 2px 8px rgba(0, 0, 0, .28);
+    --lamp-gold: 35%;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #ecece9; --panel: #fbfaf6; --panel-2: #efeeea;
+  --fg: #1f1f1f; --muted: #64625c; --line: #e4e1d8;
+  --accent: #262626; --accent-fg: #ffffff;
+  --hl: #f5cf4a; --hl-ink: #1f1f1f; --hl-sel: 100%; --hl-tint: 55%; --hl-solid-fg: #1f1f1f; --go-glow: #f5cf4a;
+  --ok: #047857; --warn: #c2410c; --err: #b91c1c;
+  --accent-ink: #262626; --ok-ink: #065f46; --warn-ink: #7c2d12; --err-ink: #991b1b;
+  --bg-img: linear-gradient(135deg, #e5e6e9 0%, #ecece9 45%, #f6edc8 100%);
+  --card-hi: inset 0 1px 0 rgba(255, 255, 255, .6);
+  --shadow: 0 1px 2px rgba(31, 31, 31, .05);
+  --lamp-gold: 0%;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #0a0f1c; --panel: #10172a; --panel-2: #172036;
+  --fg: #e7ecf6; --muted: #9aa6bd; --line: #212b42;
+  --accent: #d9b45a; --accent-fg: #0a0f1c;
+  --ok: #34d399; --warn: #fb923c; --err: #f87171;
+  --hl: #d9b45a; --hl-ink: #ecd393; --hl-sel: 14%; --hl-tint: 16%; --hl-solid-fg: #0a0f1c; --go-glow: #ecd393;
+  --accent-ink: #ecd393; --ok-ink: #34d399; --warn-ink: #fdba74; --err-ink: #fca5a5;
+  --bg-img: radial-gradient(1400px 520px at 50% -240px, rgba(56, 120, 220, .16), transparent 70%);
+  --card-hi: inset 0 1px 0 rgba(255, 255, 255, .045);
+  --shadow: 0 2px 8px rgba(0, 0, 0, .28);
+  --lamp-gold: 35%;
+  color-scheme: dark;
+}
+/* ★color-scheme★（2026-10-16 audit）沒宣告時，捲軸、原生下拉選單一律畫成亮色 ——
+   暗色主題下歌詞清單與時間軸底部是刺眼的白色捲軸。
+   跟隨系統時寫 light dark（瀏覽器照系統挑）；手動指定時由上面兩條 data-theme 規則
+   （屬性選擇器比較具體）蓋過。 */
+:root { color-scheme: light dark; }
+/* 核取方塊、單選鈕、滑桿等原生控制項也吃主色（2026-10-16）—— 不然換了金色主色，勾選框還是瀏覽器預設的藍 */
+:root { accent-color: var(--accent); }
+/* ★瀏覽器自己畫的部分也要跟著主題★（2026-10-23 polish）反白選取原本是系統藍，跟午夜藍／暖白都不搭 */
+::selection { background: color-mix(in srgb, var(--hl) 45%, transparent); color: var(--fg); }
+/* 勾選框：瀏覽器預設 13×13px，旁邊的文字雖然也能點，方框本身太小、不好對準 —— 全站至少 16px。
+   個別地方另外指定的（清單的 18px）照舊（選擇器比較具體） */
+input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; }
+
+/* ★全站連結的基本樣式★（2026-10-16 audit）原本沒有任何 a 規則 —— 說明文字裡的
+   「樣式設定」連結吃瀏覽器預設的 #0000ee，暗色主題下對比只有 1.76:1。
+   導覽列、a.btn、分頁膠囊各有更具體的規則，不受影響。 */
+a { color: var(--accent-ink); text-underline-offset: 2px; }
+
+/* 輸入框的提示文字（2026-10-16 audit）：瀏覽器預設 #757575 在凹面底上只有 4.0:1 */
+::placeholder { color: var(--muted); opacity: 1; }
+
+/* 程式碼片段（路徑、指令）沒有空白可斷，長路徑會把整頁撐寬 —— 一律允許任意處斷行
+   （2026-10-16 audit：設定頁 yt-dlp 區塊在 390 寬撐到 477px） */
+code { overflow-wrap: anywhere; }
+
+/* 沒有被 label 包住的勾選框（批次佇列每列與全選、製作頁工作區列）原生只有 13px，
+   加大到 18px 才點得準（2026-10-16 audit） */
+.q-pick, #qPickAll, .picked .item .pick { width: 18px; height: 18px; }
+
+/* ★鍵盤焦點要看得見、而且跟主題一致★（2026-10-16 audit）用 :focus-visible ——
+   滑鼠點擊不會出現外框，只有用鍵盤（Tab）移動時才畫。輸入框另有 :focus 規則（較具體）。 */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+* { box-sizing: border-box; }
+/* 只給螢幕閱讀器（2026-10-16 harden）：頁名 h1、佇列的狀態播報。看不到、但讀得到 */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+           clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* ★body 用 min-height，不要鎖成 height: 100%★（2026-10-12）鎖住的話 body 只有一個視窗高，
+   .topbar 的 sticky 以 body 為範圍 —— 捲超過一個視窗，頁首就跟著捲走（五頁都是），
+   樣式設定頁的區塊目錄也因此跟頁首之間空出一條縫。字幕時間軸頁另有自己的
+   height: 100vh（見下方 body[data-page="timeline"]），不受影響。 */
+html { height: 100%; }
+body { min-height: 100%; }
+body {
+  margin: 0; color: var(--fg);
+  /* --bg-img（2026-10-16）：亮色是冷灰→奶油黃的斜向漸層、暗色是頂端一層極淡的藍光暈。
+     ★畫在下面的 body::before（固定在視窗）★ 跟著視窗不跟著內容 —— 長頁面捲到底，
+     漸層不會被拉成一大片同一個顏色。這裡只放底色。 */
+  background: var(--bg);
+  font: 14px/1.65 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ★背景漸層／光暈放在固定的 ::before，不用 background-attachment: fixed★（2026-10-17，impeccable optimize）
+   fixed 背景讓頁面每捲一格整個背景都要重畫（audit 實測製作頁捲 30 步 25 次重繪）；
+   獨立一層 position: fixed 的元素會被瀏覽器放進自己的合成層，捲動時不必重畫。看起來完全一樣。
+   z-index -1：body 的底色由瀏覽器畫在最底層的畫布上，這一層疊在它上面、內容下面。 */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--bg-img) no-repeat;
+}
+
+/* ── 頂部導覽（§7.1 全域元件）── */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 20px; background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.topbar .brand { font-weight: 600; font-size: 16px; margin-right: 4px; }
+.topbar nav { display: flex; gap: 4px; }
+.topbar nav a {
+  color: var(--muted); text-decoration: none; padding: 6px 12px;
+  border-radius: var(--r-md); font-size: 13px;
+}
+.topbar nav a:hover { background: var(--panel-2); color: var(--fg); }
+.topbar nav a[aria-current="page"] { background: var(--accent); color: var(--accent-fg); }
+.topbar .spacer { flex: 1; }
+.topbar .sys { font-size: 12px; color: var(--muted); }
+
+/* ── 版面 ── */
+.layout { max-width: var(--page-max); margin: 0 auto; padding: 18px 20px 60px;
+          display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1280px) {
+  .layout { grid-template-columns: minmax(360px, 38%) minmax(0, 62%); align-items: start; }
+}
+.col { display: grid; gap: var(--sp-4); align-content: start; min-width: 0; }
+/* ★固定＋高度上限＋自己捲★（2026-10-17 layout）選了歌之後右欄（預覽＋進度＋工作區）約 1500px，
+   原本只給 sticky：固定在 900px 高的視窗裡，下面 600 多 px（進度後半、整個工作區清單）捲到哪都看不到。
+   與樣式設定頁的 .preview-sticky 同一個做法：上限是視窗高，超出的部分右欄自己捲，左欄照樣捲。
+   padding 留 2px：自己捲的區塊會裁掉邊緣，鍵盤焦點框（outline-offset 2px）才不會被切掉。 */
+@media (min-width: 1280px) {
+  .col.sticky { position: sticky; top: 68px; max-height: calc(100vh - 84px); overflow-y: auto;
+                padding: 2px; margin: -2px; overscroll-behavior: contain;
+                scrollbar-width: thin; }   /* 細捲軸：跟整頁的捲軸並排時不搶眼 */
+}
+
+/* ── 寬螢幕：卡片排成兩欄 ──────────────────────────────────────────
+   2026-09-26 使用者回報「左右留太多空白，畫面可以顯示比較多資訊，
+   滑鼠不用一直往下捲動那麼多」。
+
+   ★把版面加寬「幾乎」不會減少捲動★ 實測製作頁 2033px 視窗：上限從
+   1440 放寬到 2200 之後，要捲的距離只從 1532px 降到 1423px（7%）——
+   卡片是垂直堆疊的，變寬只是每一張變扁一點點。真正有效的是讓它們並排。
+
+   ★用 multi-column，不用 grid 兩欄★ 兩個理由：
+     ① 視覺順序 ＝ DOM 順序（先填滿左欄、再排右欄）。製作頁的區塊編號由
+        `renumberCards()` 依 DOM 順序重編，所以畫面上讀起來仍是 1→11；
+        換成 grid 的 row-major 會變左右交錯的之字形，編號就跳著讀。
+     ② 兩欄高度自動平衡，不會像 grid 那樣被同一列最高的卡片撐出空隙。
+
+   ★`break-inside: avoid` 不可省★ 否則卡片會從中間被切斷、下半截跑到
+     另一欄，邊框與陰影跟著斷成兩半。
+   ★間距要改寫成 margin-bottom★ multi-column 不吃 grid 的 `gap`；
+     用 `> *` 而不是 `> .card`，`#formSource` 那種非卡片的子項才不會黏住。 */
+
+/* 製作頁：左欄（參數）分成兩個**具名分組**，右欄（預覽）維持單欄不動。
+
+   ★分組是固定的，不是自動流動的★（2026-09-26 使用者回報「左方看起來
+   有點亂」）。第一版用 `columns: 2` 讓卡片自己流成兩欄，切點剛好落在
+   5／6 之間「看起來像」分了組 —— 但那是巧合：切「極速雙音軌」隱藏四張
+   卡之後，平衡演算法會把切點挪到別處。而且橫著掃時「1 製作模式」旁邊
+   是「6 語言」，會讓人以為跳號。改用 HTML 裡的兩個 .group 容器，
+   切點由語意決定（素材與運算／成品外觀），不由高度決定。
+
+   ★門檻 1880px★ 左欄只佔 38%，換算回來 (min(W,2200)-40-16)×0.38，
+   1880px 的視窗剛好讓每個子欄有 ~350px —— 再窄下去表單欄位就擠了。
+   1920 螢幕全螢幕（視窗約 1905）剛好吃得到。 */
+.group { display: grid; gap: var(--sp-4); align-content: start; min-width: 0; }
+/* 窄螢幕是上下堆疊，標題就是唯一的分界。 */
+/* ★字級層次（2026-10-16 impeccable typeset）★ 原本分組標題 12px 灰、卡片標題 13px 灰，
+   比正文（14px）還小還淡 —— 頁面上看不出「哪裡是段落、哪裡是內容」。現在的角色表：
+     分組標題 18px／700 墨色（全頁唯一一個比正文大一級以上的角色，14→18 是 1.29 倍）
+     卡片標題 15px／600 墨色
+     正文 14px、控制項 13px、說明 12px 淡墨、徽章 11px
+   中文不需要字距（letter-spacing 是給英文大寫用的），拿掉。 */
+.group-title {
+  margin: 4px 0 0; font-size: 18px; font-weight: 700; color: var(--fg);
+  line-height: 1.4; padding: 2px 2px 0;
+}
+/* ★2026-10-16 改成「基本設定／進階設定」上下兩組★（impeccable distill，使用者定案）
+   兩組不再左右並排：進階設定平常是收起來的一行，跟長長的基本設定並排會留一大片空白。
+   寬螢幕改成「組內」卡片排兩欄（照編號一列兩張：1 2／3 4／…），標題橫跨兩欄。
+   ★用 grid 不用 columns★ 理由同上面 2026-09-26 那段：columns 的切點會隨卡片高度漂移。 */
+@media (min-width: 1880px) {
+  .group { grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .group > .group-title { grid-column: 1 / -1; }
+  .gcol { gap: 16px; }
+}
+/* 基本設定的兩條直欄（2026-10-16 晚，方案 A）：每一欄自己往下疊，寬螢幕時並排、窄螢幕時上下接著 */
+.gcol { display: grid; gap: var(--sp-4); align-content: start; min-width: 0; }
+
+/* ── 進階設定（2026-10-16）：一個可收合的分組，收起來時那一行寫出目前的值 ── */
+.adv-group { min-width: 0; }
+.adv-summary {
+  list-style: none; cursor: pointer; display: flex; align-items: baseline; flex-wrap: wrap;
+  gap: 4px 12px; padding: 12px 14px; border-radius: var(--radius);
+  border: 1px dashed color-mix(in srgb, var(--fg) 22%, var(--line));
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+}
+.adv-summary::-webkit-details-marker { display: none; }
+.adv-summary:hover { border-style: solid; background: var(--panel); }
+.adv-summary .group-title { margin: 0; padding: 0; }
+.adv-summary .adv-note { font-size: 12px; color: var(--muted); }
+/* 目前的值：一行一行的小標籤，收起來也看得到「現在用的是什麼」 */
+.adv-summary .adv-cur { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--muted); }
+.adv-summary .adv-cur span { padding: 0 8px; border-radius: var(--r-pill); background: var(--panel-2);
+                             border: 1px solid var(--line); line-height: 1.7; }
+.adv-summary .adv-fold { margin-left: auto; font-size: 12px; color: var(--accent-ink); font-weight: 600; }
+.adv-group .when-open, .adv-group[open] .when-closed { display: none; }
+.adv-group[open] .when-open { display: inline; }
+.adv-group[open] > .adv-summary { border-style: solid; margin-bottom: 14px; }
+.adv-group[open] .adv-cur { display: none; }   /* 展開後卡片本身就看得到值，不重複 */
+
+/* 設定頁：卡片直接掛在 .layout 底下（沒有 .col 那一層），所以是整頁分欄。
+   ★門檻低得多（1500px）★ 這一頁是單欄滿版，卡片本來就有整個頁寬可分。
+   ★批次佇列頁刻意不加這個 class★ 它的「工作清單」每一列都是寬表格
+   （歌名＋狀態＋時間＋進度＋四顆按鈕），切半反而會擠；而且它本來就
+   不必捲（實測 2033×963 下捲動量 0）。 */
+/* ★1500 → 1280★（2026-10-17 layout）1366／1440 寬時單欄滿版，卡片 1385px 寬、內容只佔左邊 400px，
+   硬碟長條被拉到 900px。這一頁的卡片內容都窄，1280 起分兩欄剛好（與製作頁分欄同一個門檻）。 */
+@media (min-width: 1280px) {
+  .layout.cards-2 { display: block; columns: 2; column-gap: var(--sp-4); }
+  .layout.cards-2 > * { break-inside: avoid; margin-bottom: var(--sp-4); }
+}
+
+/* ── 面板 ── */
+/* --card-hi：卡片頂緣 1px 內側高光（暗色才看得出來），讓面板有厚度 */
+.card { background: var(--panel); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--card-hi), var(--shadow); }
+.card > h2 {
+  /* 15px／600 墨色（2026-10-16 typeset，原本 13px 灰）；padding 上下各減 1px 抵掉字級變大的高度 */
+  margin: 0; padding: 10px 14px; font-size: 15px; font-weight: 600; line-height: 1.5;
+  color: var(--fg); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: 8px;
+}
+/* 進階區是 details，編號在 summary 裡 —— 兩種都要，否則摺疊卡的
+   數字會變成一個沒有底色的裸字，跟上面幾張卡對不起來。 */
+.card > h2 .n, details.card > summary .n {
+  display: inline-grid; place-items: center; width: 18px; height: 18px;
+  border-radius: var(--r-sm); background: var(--panel-2); color: var(--muted);
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.card > .body { padding: 12px 14px; display: grid; gap: 10px; }
+/* ★製作頁、批次佇列、設定頁的卡片改用間距刻度★（2026-10-17 layout）
+   · 卡片內距 12／16、區塊之間 12
+   · 段落不帶瀏覽器預設的上下 margin：grid 不會合併 margin，說明文字前後各多出 12px，
+     比控制項之間（gap）還開 —— 節奏反了，說明跟它說明的東西分家。間距一律交給 gap
+     （行內 style 的 margin 照樣優先）
+   ★樣式設定頁與字幕時間軸頁不套★（body[data-page]）：那兩頁的預覽影片大小由卡片內距與間距
+   推算出來，改了影片就變小（實測時間軸頁 1440 寬 653×368 → 646×364），違反「預覽不能變小」。 */
+body:not([data-page]) .card > .body { padding: var(--sp-3) var(--sp-4); gap: var(--sp-3); }
+body:not([data-page]) .card > .body > p { margin-block: 0; }
+
+/* 可收合（進階區塊用） */
+details.card > summary {
+  list-style: none; cursor: pointer;
+  /* 跟 .card > h2 同一個角色（卡片標題），收起來的進階區也一樣大 */
+  margin: 0; padding: 10px 14px; font-size: 15px; font-weight: 600; line-height: 1.5;
+  color: var(--fg);
+  display: flex; align-items: center; gap: 8px;
+}
+details.card > summary::-webkit-details-marker { display: none; }
+/* 箭頭轉向跟底下內容展開同一條曲線（B3：展開 280ms、收起 160ms），不然箭頭先轉完、內容還在長 */
+details.card > summary::after { content: "▾"; margin-left: auto; transition: transform 160ms var(--ease-out); }
+details.card[open] > summary::after { transition-duration: 280ms; }
+details.card[open] > summary::after { transform: rotate(180deg); }
+details.card[open] > summary { border-bottom: 1px solid var(--line); }
+
+/* 已選項目的第二行：歌手／歌名的確認（2026-09-15 使用者要求放在清單裡）
+   ★不要另外包一層容器★ 直接讓它在 .item 這個 flex 裡換行，
+   既有的 min-width:0 鏈（見上面那段長註解）才不會被破壞。 */
+.picked .item { flex-wrap: wrap; }
+.picked .item .meta-inline { flex: 0 0 100%; min-width: 0; margin-top: 6px;
+                             display: grid; grid-template-columns: 1fr 1fr auto;
+                             gap: 6px; align-items: center; }
+.picked .item .meta-inline label.field { min-width: 0; gap: 2px; }
+.picked .item .meta-inline label.field > span { font-size: 11px; }
+.picked .item .meta-inline input { min-width: 0; font-size: 12px; padding: 4px 8px; }
+/* 標籤佔掉上面一行，對調鈕要跟著沉下去才會與輸入框同一條線 */
+.picked .item .meta-inline button[data-swap] { align-self: end; }
+.picked .item .meta-inline .why { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.picked .item .meta-inline.low .why { color: var(--warn); }
+@media (max-width: 560px) {
+  .picked .item .meta-inline { grid-template-columns: 1fr; }
+}
+
+/* 滑桿 ＋ 數值框成對（2026-09-26 使用者回報）
+   原本有些欄位只有滑桿（拖得到、打不了精確值），有些只有數值框
+   （打得了、拖不動），而且沒有規則可循。改成一律成對。
+   ★由 JS 動態包起來★ 見 editor.js 的 setupPairedInputs() —— 既有的
+   id 與事件一個都不動，只是在旁邊多一個同步的副元素。 */
+.pair { display: flex; gap: 8px; align-items: center; }
+.pair input[type="range"] { flex: 1; min-width: 0; }
+.pair input[type="number"] { flex: none; width: 82px; text-align: right; }
+
+/* 長說明：留第一句當摘要，其餘收起來（2026-09-26 使用者回報）
+   這個工具的說明文字刻意寫得詳細（多半是踩過的坑），但一次全攤開會把
+   真正要看的那句埋掉。★用 <details> 而不是自製收合★ 鍵盤與螢幕報讀器
+   本來就認得它，而且不需要任何 JS。 */
+details.hint-more { font-size: 12px; color: var(--muted); line-height: 1.75; }
+details.hint-more > summary { cursor: pointer; list-style: none; display: block;
+                              padding: 3px 0; }   /* 點擊範圍 ≥24px（2026-10-23 polish；原本 20px） */
+details.hint-more > summary::-webkit-details-marker { display: none; }
+details.hint-more > summary::after {
+  content: "　詳細說明 ▾"; color: var(--accent-ink); white-space: nowrap;
+}
+details.hint-more[open] > summary::after { content: "　收合 ▴"; }
+details.hint-more > .more { margin-top: 6px; display: block; }
+
+/* ── 表單元件 ── */
+label.field { display: grid; gap: 5px; font-size: 13px; }
+label.field > span { color: var(--muted); font-size: 12px; }
+/* 停用的欄位：看得出不能動，但不要暗到讀不出它原本是什麼
+   （模式一的「語音辨識」「歌詞對齊」用的就是這組樣式）。 */
+/* .55 → .75（2026-10-17 polish）：亮色只剩 2.3:1，「看得出不能動」但已經讀不出原本是什麼；.75 約 3.3:1 */
+label.field.off > span { opacity: .75; }
+select:disabled { opacity: .55; cursor: not-allowed; background: var(--panel-2); }
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%; padding: 7px 10px; font: inherit; font-size: 13px;
+  color: var(--fg); background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: var(--r-md);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent;
+}
+textarea { min-height: 92px; resize: vertical; font-family: inherit; }
+
+/* 分段選擇器 */
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg button {
+  flex: 1 1 0; min-width: 92px; padding: 8px 10px; font: inherit; font-size: 13px;
+  color: var(--fg); background: var(--panel-2); cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--r-md); text-align: center;
+}
+.seg button:hover { border-color: var(--accent); }
+/* ★選中＝淡底＋框＋深字，不用實心★（2026-10-16 impeccable critique）原本選中的分段跟主按鈕
+   是同一塊實心色，「這是設定」跟「按這裡」看起來一樣。實心色塊只留給主要動作。 */
+/* 亮色＝實心亮黃＋深字、暗色＝淡金底＋金框（兩者都由 --hl／--hl-sel 決定，見主題變數） */
+.seg button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--hl) var(--hl-sel), var(--panel)); color: var(--hl-ink);
+  border-color: var(--hl); font-weight: 600; position: relative; z-index: 1;
+}
+.seg.big button { padding: 14px 10px; font-size: 14px; }
+/* 小型分段按鈕：依文字寬度、不平分（製作頁「下載 影片／只要音樂」） */
+.seg.compact { gap: 0; flex-wrap: nowrap; }
+.seg.compact button { flex: none; min-width: 0; padding: 5px 12px; border-radius: 0; }
+.seg.compact button:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.seg.compact button:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; margin-left: -1px; }
+.seg.big button b { display: block; font-size: 15px; }
+.seg.big button small { display: block; font-size: 11px; opacity: .8; margin-top: 2px; }
+
+/* 開關列 */
+.switches { display: grid; gap: 8px; }
+/* ★每列限寬★（2026-10-16 harden）space-between 撐滿整欄時，1440 寬下勾選框在標籤 500px 外，
+   眼睛對不上哪個勾是哪一項。限寬後勾選框貼近標籤，仍維持「標籤左、開關右」的排法 */
+/* ★改成勾選框在前、標籤在後★（2026-10-17 layout）原本「標籤左、勾選框右」，即使限寬 360px，
+   勾選框仍在標籤 250–318px 外（粗體、斜體、雙行、附加 LRC…），而全站其他 17 處都是勾選框在前、
+   相距 8px —— 同一張卡片兩種排法。HTML 照舊是 label 在前（不必改十幾個頁面片段），
+   用 row-reverse 換到右邊；flex-end 在反向排列裡就是靠左。Tab 只停在勾選框，順序不受影響。 */
+.switches > div { display: flex; flex-direction: row-reverse; justify-content: flex-end;
+                  align-items: center; gap: var(--sp-2); }
+.switches label { font-size: 13px; }
+
+/* 主題卡片 */
+.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.themes button {
+  padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--panel-2); cursor: pointer; font: inherit; color: var(--fg);
+  display: grid; gap: 6px; text-align: left;
+}
+.themes button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+/* ★用 min-height 而不是寫死 height★（2026-09-09 使用者回報版面跑掉）
+   「傳統卡拉OK（白字藍邊）」這種長主題名會折成兩行，固定 26px 裝不下，
+   文字就溢出色塊、疊到按鈕邊框外面。改成可以長高，並自己吃內距。 */
+.themes .swatch { min-height: 30px; border-radius: var(--r-sm); display: grid; place-items: center;
+                  padding: 5px 6px; font-size: 12px; font-weight: 700;
+                  line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+/* 自訂主題右上角的刪除鈕（內建主題沒有這顆）
+   ★平常就要看得出是個可以按的東西★（2026-09-14 使用者回報「有刪除功能嗎？」）
+   原本是 12px 的淡灰 ✕ 直接貼在角落，沒有邊界也沒有底色，看起來像裝飾字元。
+   加上邊框與底色（配色仍走 --muted，不搶眼）並加大點擊區 —— 刪除本來就不該
+   做得太醒目，免得誤觸，但「找不到」跟「不醒目」是兩回事。 */
+.themes button { position: relative; }
+.themes .theme-del { position: absolute; top: 3px; right: 4px; font-size: 13px;
+                     font-weight: 700; line-height: 1; padding: 2px 6px;
+                     border-radius: var(--r-sm); color: var(--muted); cursor: pointer;
+                     border: 1px solid var(--line); background: var(--panel); }
+/* 自訂主題的改名鈕（2026-10-12）：放左上角、刪除鈕在右上角 —— 卡片窄的時候兩顆擠在同一角會壓到主題名
+   （1440px 寬實測）；外觀同一套，滑過是強調色（刪除是紅色） */
+.themes .theme-ren { position: absolute; top: 3px; left: 4px; font-size: 13px;
+                     line-height: 1; padding: 2px 6px; border-radius: var(--r-sm); color: var(--muted);
+                     cursor: pointer; border: 1px solid var(--line); background: var(--panel); }
+.themes .theme-ren:hover { color: var(--accent-ink); border-color: var(--accent);
+                           background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.themes .theme-del:hover { color: var(--err); border-color: var(--err);
+                           background: color-mix(in srgb, var(--err) 14%, transparent); }
+
+/* ── 背景樣式的縮圖卡（2026-10-04，製作頁與樣式設定頁共用）──
+   外觀與上面的字幕樣式卡同一套（邊框、選中時的 accent 外框），縮圖固定 16:9。
+   ★縮圖用 aspect-ratio 撐高★ 圖還沒載入時卡片不會塌成一條線、整排跳動。 */
+.bg-picker { display: grid; gap: 8px; }
+/* 製作頁的背景區預設收起（2026-10-04 使用者要求）：收起時只有一列「目前選的」 */
+.bg-fold > summary { list-style: none; }
+.bg-fold > summary::-webkit-details-marker { display: none; }
+.bg-summary { display: flex; align-items: center; gap: 10px; padding: 6px;
+              border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2);
+              cursor: pointer; user-select: none; }
+.bg-summary:hover { border-color: var(--accent); }
+.bg-summary img { width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm);
+                  background: var(--panel); flex: none; }
+.bg-summary img:not([src]) { visibility: hidden; }
+.bg-summary .bg-cur { display: grid; gap: 2px; min-width: 0; }
+.bg-summary .bg-cur b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bg-summary .bg-fold-hint { margin-left: auto; font-size: 12px; color: var(--accent-ink); flex: none; }
+.bg-fold .when-open, .bg-fold[open] .when-closed { display: none; }
+.bg-fold[open] .when-open { display: inline; }
+.bg-fold[open] > .bg-picker { margin-top: 10px; }
+/* ★卡片區有自己的捲軸★（2026-10-04 使用者要求：13 張卡片占用版面太長）
+   兩頁共用；滾到底不會帶著整頁一起捲（overscroll-behavior）。 */
+.bg-picker.bg-scroll { max-height: min(58vh, 480px); overflow-y: auto; overscroll-behavior: contain;
+                       padding-right: 6px; scrollbar-gutter: stable; }
+.bg-group-title { font-size: 12px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.bg-card {
+  padding: 5px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--panel-2); cursor: pointer; font: inherit; color: var(--fg);
+  display: grid; gap: 4px; text-align: left; position: relative;
+}
+.bg-card:hover { border-color: var(--accent); }
+.bg-card[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.bg-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm);
+               display: block; background: var(--panel); }
+.bg-card .bg-name { font-size: 12px; font-weight: 600; line-height: 1.3; padding: 0 2px; }
+/* 「取自封面」的小標：關掉「顯示專輯封面」時，這類背景仍看得出封面的顏色 */
+.bg-card .bg-tag { position: absolute; top: 9px; left: 9px; font-size: 11px; line-height: 1;   /* 10→11px：全站最小字級（2026-10-17 polish） */
+                   padding: 3px 5px; border-radius: var(--r-xs); color: #fff;
+                   background: rgba(0, 0, 0, .55); pointer-events: none; }
+/* 不顯示封面時，「取自封面」的背景都改用內建預設背景 —— 小標就不成立了，藏起來
+   （refreshBgThumbs 把封面開關寫在 .bg-picker 的 data-cover 上） */
+.bg-picker[data-cover="0"] .bg-card .bg-tag:not(.bg-count) { display: none; }
+/* 世界風景照的張數（2026-10-11）：跟封面無關，關掉封面也照樣顯示；還沒下載標成警告色 */
+/* 錯誤紅走變數（2026-10-17 polish：原本寫死 rgba(176,58,46)）；疊在縮圖上要不透明一點 */
+.bg-card .bg-tag.warn { background: color-mix(in srgb, var(--err) 88%, transparent); color: #fff; }
+/* ── 背景配色（2026-10-04）：自動／預設組／自訂 ── */
+.bg-palette { margin-bottom: 10px; }
+.pal-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; }
+.pal-chip { display: grid; gap: 4px; justify-items: center; padding: 5px 4px; font: inherit;
+            font-size: 11px; color: var(--fg); background: var(--panel-2); cursor: pointer;
+            border: 1px solid var(--line); border-radius: var(--r-md); }
+.pal-chip:hover { border-color: var(--accent); }
+.pal-chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.pal-swatch { width: 100%; height: 14px; border-radius: var(--r-xs); border: 1px solid rgba(0,0,0,.15); }
+.pal-auto { background: repeating-linear-gradient(45deg, var(--line) 0 4px, transparent 4px 8px); }
+.pal-custom-sw { background: conic-gradient(#f44, #fd4, #4d6, #4bf, #84f, #f4b, #f44); }
+.pal-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px;
+              font-size: 12px; }
+.pal-custom label { display: inline-flex; align-items: center; gap: 4px; }
+.pal-custom input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line);
+                                  border-radius: var(--r-sm); background: none; cursor: pointer; }
+.pal-custom .pal-off { opacity: .35; pointer-events: none; }
+.pal-preview { flex: 1 1 120px; height: 14px; border-radius: var(--r-xs); min-width: 100px; }
+
+/* 滑過去播的動態預覽：蓋在縮圖正上方（同一個 5px 內距），不接滑鼠事件 */
+.bg-card .bg-clip { position: absolute; left: 5px; top: 5px; width: calc(100% - 10px);
+                    aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--r-sm);
+                    pointer-events: none; }
+.bg-custom-btn { justify-self: start; }
+.bg-custom-btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+/* ── 按鈕 ──
+   ★<a class="btn"> 也要長得跟 <button class="btn"> 一樣★（2026-10-13）原本只寫了 button.btn，
+   批次佇列每一列的 🎨⏱ 是 <a>，沒有外框、沒有底色，跟同一排的按鈕大小不一；樣式設定頁、
+   字幕時間軸頁頁首的「← 回到製作頁」看起來是一般的底線連結。 */
+button.btn, a.btn {
+  /* ★字重固定 400★（2026-10-13）font: inherit 會連字重一起繼承 —— 放在卡片標題（h2，600）裡的
+     按鈕（設定頁的「檢查新版」「新增模型」、製作頁的「全選」、時間軸頁的工具列）就變粗體，
+     同一頁的按鈕有粗有細。要粗體的按鈕各自指定（.wide、aria-pressed、.go） */
+  padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 400; border-radius: var(--r-md);
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--fg);
+  cursor: pointer;
+}
+a.btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        text-decoration: none; vertical-align: middle; }
+button.btn:hover:not(:disabled), a.btn:hover { border-color: var(--accent); }
+/* 主按鈕由上往下微微變暗＋頂緣高光（2026-10-16）：像燈箱，不是平塗的色塊 */
+button.btn.primary, a.btn.primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+  color: var(--accent-fg); border-color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+button.btn.primary:hover:not(:disabled), a.btn.primary:hover { filter: brightness(1.08); }
+button.btn:disabled { opacity: .45; cursor: not-allowed; }
+/* ★處理中（等回應）≠ 不能按★（2026-10-20 使用者回報：批次佇列按「成品」游標變成 ⛔）
+   等回應時用等待游標、不變淡；按鈕本身照常可見。由 JS 加 .busy＋aria-busy，處理完拿掉（queue.js） */
+button.busy, .btn.busy { cursor: progress; }
+button.btn.wide { width: 100%; padding: 11px; font-size: 14px; font-weight: 600; }
+/* ★字幕時間軸頁的「產生成品」跟樣式設定頁同樣份量★（2026-10-23 critique P3）樣式頁是整排寬按鈕、
+   時間軸頁原本只是一般大小的主按鈕 —— 收尾的那一步兩頁看起來不一樣重。
+   ★只加粗、加寬，不加高★（字級與上下內距不變；這一列的高度就是影片大小） */
+body[data-page="timeline"] #applyRender { font-weight: 600; padding-left: 22px; padding-right: 22px; }
+
+/* ★內建檔案瀏覽器的樣式整組移除★（2026-09-18 使用者要求）
+   `.browser` 那一組只服務製作頁的 <details> 區塊，區塊拿掉之後全是死碼。
+   選檔改走上方兩顆按鈕（`/api/pick`，後端開原生系統對話框）。 */
+
+/* 已選清單 */
+.picked { display: grid; gap: 4px; }
+.picked .item { display: flex; gap: 8px; align-items: center; padding: 6px 8px;
+                background: var(--panel-2); border-radius: var(--r-sm); font-size: 13px; }
+/* ★★ 整條祖先鏈都要 min-width:0，只修最內層沒有用 ★★（2026-09-07）
+   `flex: 1` 的項目預設 min-width:auto —— 內容的最小寬度就是它的下限。
+   貼上長影片網址（沒有空格可斷行）時，這一格會把整個左欄撐寬，
+   grid 兩欄因此重疊，**右側的預覽卡片會蓋到左欄上面**。
+   overflow:hidden 救不了，因為被撐大的是容器本身。 */
+/* grid／flex 的子項目預設 min-width:auto —— 下限是「內容的最小寬度」。
+   長網址沒有空格可斷，於是這條鏈上任何一層沒設 0，都會把左欄整個撐寬。
+   實測只設最內層的 .name 完全無效：它自己是 0 了，但 .picked 與 .item
+   仍是 auto，照樣被撐到 595px。 */
+.picked, .picked .item { min-width: 0; }
+.picked .item .name { flex: 1; min-width: 0;
+                      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 進度標題也可能是一長串網址（S1 完成前還不知道歌名） */
+#progTitle { overflow-wrap: anywhere; }
+.picked .item .lyr { font-size: 11px; }
+/* 「做過」標記（2026-09-25）：已經有工作區的歌，送出後沿用它原本的設定 */
+.picked .item .done-chip { flex: none; font-size: 11px; line-height: 1.5; padding: 0 7px;
+                           border-radius: var(--r-pill); color: var(--accent-ink); cursor: help;
+                           border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* 「現在在哪一步」的小標籤（.phase-chip）：樣式與批次佇列的 .pill 合併成一套，見「狀態徽章」 */
+/* 兩顆資料夾按鈕有字之後別被長歌名擠成兩行 */
+.picked .item .act-reveal, .picked .item .act-output { flex: none; white-space: nowrap; font-size: 12px; }
+
+/* ── 製作頁：表單目前帶入了哪一首的設定（2026-09-25）──
+   用強調色的淡底＋邊框，跟一般卡片分得開、但不像警告那麼刺眼 ——
+   它說明的是「現在的狀態」，不是出了什麼問題。 */
+.form-source { display: grid; gap: 8px; padding: 10px 14px; font-size: 13px; line-height: 1.65;
+               border-radius: var(--radius); min-width: 0; overflow-wrap: anywhere;
+               background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+               border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.form-source .row { display: flex; gap: 6px; flex-wrap: wrap; }
+/* 收起來的已選清單（2026-10-11）：跟上面那句分開，一眼看得出「東西還在」 */
+.form-source .fs-stash { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+/* 批次選取用的核取方塊。flex: none 免得被長歌名擠掉。 */
+/* ★核取方塊要點得中★ 瀏覽器預設只有 13×13px，在這種一列一列排得很密
+   的清單裡很難對準，尤其整列本身也是可點的（點列＝選這首歌）—— 點歪一
+   格就變成切換預覽而不是勾選。放大到 16px，並讓勾選色跟著主題走。 */
+.picked .item .pick { flex: none; margin: 0; cursor: pointer;
+                      width: 18px; height: 18px; accent-color: var(--accent); }
+.picked .item.chosen { background: color-mix(in srgb, var(--accent) 12%, var(--panel-2)); }
+/* ★失敗用左側色條，不要整列染紅★ 整列變色會蓋掉上面那條「已選取」的
+   底色，兩種狀態疊在一起時就看不出自己到底勾了沒。padding-left 扣掉
+   border 的 3px，讓文字跟其他列對齊。 */
+.picked .item.failed { border-left: 3px solid var(--err); padding-left: 5px; }
+.picked .item button { border: 0; background: transparent; color: var(--muted);
+                       cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+/* ★列尾的動作按鈕要點得到★（2026-10-16 impeccable audit）原本 padding 0 2px，
+   「📁 工作區」「🎬 成品」只有 12px 高、🗑 只有 15×14px —— 一般使用者很難點中。
+   只動直屬子元素（列尾那幾顆），列內表單（歌手／歌名那排的 ⇄）照舊；
+   min-height 28px 仍比整列（約 32px）矮，列高不變。 */
+.picked .item > button { padding: 6px 7px; min-height: 28px; border-radius: var(--r-sm); }
+.picked .item > button:hover:not(:disabled) { background: var(--panel); color: var(--fg); }
+/* ── 批次每一首自己的歌詞（2026-10-17，index.js 的 itemLyricsBox）── */
+.picked .item > button.lyr-toggle { font-size: 12px; color: var(--accent-ink); }
+.pl-lyr { flex: 0 0 100%; display: grid; gap: 8px; margin-top: 8px; padding: 10px;
+          border-radius: var(--r-md); background: var(--panel); border: 1px solid var(--line); min-width: 0; }
+.pl-lyr .row { gap: 6px; }
+.pl-lyr .row b { font-size: 13px; }
+.pl-lyr textarea { min-height: 120px; }
+.pl-lyr .pl-sing:empty { display: none; }
+.pl-lyr .pl-sing { white-space: pre-line; }   /* 聲部、台語、缺字可能各一行 */
+/* 框裡的按鈕要長得像按鈕：上面 `.picked .item button`（列尾小圖示用：透明、15px）比 .btn.tiny 具體，會蓋過去 */
+.picked .item .pl-lyr .btn { padding: 3px 8px; font-size: 12px; line-height: 1.5; border-radius: var(--r-md);
+                             border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); }
+.picked .item .pl-lyr .btn:hover { border-color: var(--accent); }
+
+/* 取消／刪除類的動作。用邊框色而非填滿 —— 它不是主要動作，
+   但要一眼看得出「這會中止某件事」。 */
+/* ★aria-pressed 有設，但一直沒有對應的樣式★（2026-09-08 使用者回報）
+   純伴奏／原始音軌兩顆按鈕的狀態寫在 aria-pressed 上，無障礙工具讀得到，
+   但**畫面上完全看不出來** —— 使用者不知道自己現在聽的是哪一軌。 */
+.btn[aria-pressed="true"] {
+  /* 「按下中」是一種選中狀態，跟分段選擇同一套（亮色實心黃、暗色淡金）—— 不是主要動作，不用炭黑 */
+  border-color: var(--hl);
+  background: color-mix(in srgb, var(--hl) var(--hl-sel), var(--panel));
+  color: var(--hl-ink);
+  font-weight: 600;
+}
+.btn[aria-pressed="true"]::before { content: "● "; font-size: .8em; }
+
+.btn.danger { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.btn.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 10%, transparent); }
+
+/* ── 預覽舞台 ── */
+.stage { position: relative; width: 100%; background: #000; border-radius: var(--r-md);
+         overflow: hidden; aspect-ratio: 16 / 9; }
+.stage video { display: block; width: 100%; height: 100%; }
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ ★★ 絕對不可以對 JASSUB 的 canvas 設 max-height ★★（2026-09-06）      ║
+   ║                                                                      ║
+   ║ 這條規則原本寫成                                                      ║
+   ║     .stage .JASSUB, .stage canvas { max-width:100%; max-height:100% }║
+   ║ 意圖是「不要超出舞台」，結果**讓字幕完全不顯示**。                     ║
+   ║                                                                      ║
+   ║ 百分比的 max-height 參照的是**父元素高度**。JASSUB 的 DOM 是          ║
+   ║     .stage > video ＋ .stage > div.JASSUB > canvas                   ║
+   ║ 而 div.JASSUB 只被設了 `position:relative`、**高度是 0** ——           ║
+   ║ canvas 靠負的 top 往上疊到 video 上，不靠外框撐開。                    ║
+   ║ 於是 canvas 的 max-height:100% 等於 max-height:0，                    ║
+   ║ JASSUB 明明算對了 `height:114px` 也會被壓成 0。                       ║
+   ║                                                                      ║
+   ║ **症狀是畫面上完全沒有字幕，且沒有任何錯誤訊息** —— inline style      ║
+   ║ 看起來還是對的，要比對 computed style 才看得出來。                     ║
+   ║                                                                      ║
+   ║ 而且這個防護本來就是多餘的：`.stage` 已經有 `overflow:hidden`，       ║
+   ║ 超出的部分本來就會被裁掉。                                            ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+.stage .JASSUB { max-width: 100%; }
+/* 純音訊預覽（模式一沒有預覽底片）：伴奏那條音軌兼任播放器與主時鐘。
+   沒有 controls 的音軌不該佔版面 —— 瀏覽器預設就不顯示，這裡寫明避免
+   日後改到 display 時誤傷。 */
+audio:not([controls]) { display: none; }
+audio[controls] { display: block; width: 100%; margin-top: 8px; }
+
+.stage .placeholder { position: absolute; inset: 0; display: grid; place-items: center;
+                      color: #8a9099; font-size: 13px; text-align: center; padding: 20px; }
+/* ── 預覽區的空狀態（2026-10-16 onboard，index.js 的 renderEmptyStage）──
+   不是黑底播放器，是一張「這裡之後會是什麼」的說明：凹面底、字幕示範、三步驟。 */
+.stage .placeholder.ob { background: var(--panel-2); color: var(--fg); align-content: center; gap: 22px;
+                         border-radius: var(--r-md); overflow: auto; }
+.ob-demo { display: grid; gap: 8px; justify-items: center; }
+.ob-sample { padding: 12px 26px; border-radius: var(--radius); font: 700 clamp(18px, 2.2vw, 30px)/1.25 "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+             letter-spacing: .04em; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ob-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ob-step { width: 160px; padding: 10px 12px; text-align: left; border-radius: var(--radius);
+           background: var(--panel); border: 1px solid var(--line); }
+.ob-step b { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.ob-step b i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; flex: none;
+               border-radius: var(--r-pill); background: var(--hl); color: var(--hl-solid-fg); font-size: 12px; }
+/* --hl-solid-fg：放在「實心」重點色上的字。--hl-ink 是放在重點色淡底上的字，暗色主題是淺金 ——
+   直接放在實心金上會讀不到（實測抓到） */
+.ob-step span { display: block; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+/* 步驟之間的箭頭（窄到折行時就不畫，免得箭頭掛在行尾） */
+@media (min-width: 1280px) {
+  .ob-step + .ob-step { position: relative; }
+  .ob-step + .ob-step::before { content: "→"; position: absolute; left: -10px; top: 50%; transform: translate(-50%, -50%);
+                                color: var(--muted); font-size: 13px; }
+}
+
+/* ── 預覽舞台的全螢幕（三頁共用，2026-09-18）────────────────────────────
+   ★全螢幕的對象是 .stage 不是 video★ 字幕是 JASSUB 疊上去的 canvas、
+   跟 video 是兄弟節點，只放大 video 的話字幕會被留在頁面上（看不見）。
+   邏輯在 common.js 的 setupStageFullscreen()。 */
+
+/* 原生播放器的全螢幕鈕會把 **video** 放大 —— 藏掉它，改用右下角那顆。
+   ★這是 shadow DOM 的偽元素，不保證每個版本都吃★ 所以 common.js 另外
+   還接住了「video 自己進全螢幕」的情況，兩層防線。 */
+.stage video::-webkit-media-controls-fullscreen-button { display: none; }
+
+/* ★靠右上★ 右下角是原生播放器自己的按鈕區（靜音、選單），
+   擺在那裡會兩層疊在一起 —— 跟全螢幕時的控制列取同一個角落。 */
+.stage .fs-toggle {
+  position: absolute; right: 10px; top: 10px; z-index: 3;
+  width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: var(--r-sm); background: rgba(0, 0, 0, .55); color: #fff;
+  font-size: 16px; line-height: 1; cursor: pointer;
+  opacity: 0; transition: opacity var(--dur-fast) var(--ease-out);
+}
+/* 平常不擋畫面，滑到舞台上（或鍵盤 focus 到）才浮現 */
+.stage:hover .fs-toggle,
+.stage .fs-toggle:focus-visible { opacity: 1; }
+
+.stage .fs-bar { display: none; }
+
+/* ★`:fullscreen` 與 `:-webkit-full-screen` 不能寫在同一組選擇器★
+   瀏覽器遇到看不懂的選擇器會整組丟掉，合寫等於兩邊都失效。 */
+.stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; }
+.stage:-webkit-full-screen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; }
+.stage:fullscreen video { width: 100%; height: 100%; object-fit: contain; }
+.stage:-webkit-full-screen video { width: 100%; height: 100%; object-fit: contain; }
+.stage:fullscreen .fs-toggle { display: none; }
+.stage:-webkit-full-screen .fs-toggle { display: none; }
+
+/* ★靠右上角，不可以放畫面下緣★（2026-09-18 使用者回報）
+   下緣同時有原生播放器的進度條與 KTV 歌詞（經典 KTV 的下行貼著底部），
+   第一版放 bottom:0 的結果是把進度條壓住、拖不到時間軸。
+   右上角只有原片的台標浮水印，兩者都不擋。 */
+.stage:fullscreen .fs-bar {
+  display: flex; gap: 8px; align-items: center;
+  position: absolute; top: 0; right: 0; z-index: 4;
+  padding: 14px 18px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .72), transparent);
+  border-bottom-left-radius: var(--radius);
+  opacity: 0; transition: opacity var(--dur-base) var(--ease-out);
+}
+.stage:-webkit-full-screen .fs-bar {
+  display: flex; gap: 8px; align-items: center;
+  position: absolute; top: 0; right: 0; z-index: 4;
+  padding: 14px 18px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .72), transparent);
+  border-bottom-left-radius: var(--radius);
+  opacity: 0; transition: opacity var(--dur-base) var(--ease-out);
+}
+/* 滑鼠不動時讓它淡出，才不會一直蓋著最底下那行歌詞 */
+.stage:fullscreen:hover .fs-bar,
+.stage:fullscreen .fs-bar:focus-within { opacity: 1; }
+.stage:-webkit-full-screen:hover .fs-bar { opacity: 1; }
+
+/* ── 進度 ── */
+.stages { display: grid; gap: 4px; }
+.stage-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px;
+             align-items: center; font-size: 12px; }
+.stage-row .dot { width: 18px; height: 18px; border-radius: 50%; display: grid;
+                  place-items: center; font-size: 11px; background: var(--panel-2); color: var(--muted); }
+.stage-row.done .dot { background: var(--ok); color: #fff; }
+.stage-row.running .dot { background: var(--accent); color: var(--accent-fg); }
+.stage-row.failed .dot { background: var(--err); color: #fff; }
+.stage-row.skipped .dot { opacity: .5; }
+/* 跳過的階段整列降一階，附註用更小的字 —— 要看得出「這步沒跑」，
+   但不能搶走正在跑的那一列的視線（模式一的 S5–S7）。 */
+.stage-row.skipped { color: var(--muted); }
+.stage-row .skip-note,
+.stage-row .stage-note { margin-left: 6px; font-size: 11px; color: var(--muted); }
+/* 軌道比凹面深一點（2026-10-16）：亮黃填滿對近白底只有 1.45:1，要靠軌道襯出來 */
+.bar { height: 5px; background: color-mix(in srgb, var(--fg) 12%, var(--panel-2)); border-radius: var(--r-xs); overflow: hidden; }
+/* 進度條是持續往前走的東西：等速（linear），不要每收到一則進度就「衝一下再慢停」 */
+.bar > i { display: block; height: 100%; background: var(--hl); transition: width .25s linear; }
+
+/* ── 雜項 ── */
+.hint { font-size: 12px; color: var(--muted); }
+.hint.warn { color: var(--warn); }
+/* ★說明文字一律短句列點★（2026-10-08 使用者要求「簡潔扼要、不要一大段」）
+   ul.hint.tips：每點一句，左側縮排、行距略鬆，比整段文字好掃讀。 */
+ul.hint.tips { margin: 4px 0 0; padding-left: 1.25em; line-height: 1.7; }
+ul.hint.tips > li + li { margin-top: 1px; }
+ul.hint.tips > li::marker { color: var(--muted); }
+/* ── 勾選項：勾選框一欄、文字一欄（2026-10-01）─────────────────────────────
+   說明（.hint）與子選項（巢狀的 .opt）都放在第二欄，所以自動對齊上一層的
+   文字 —— 不必、也不可以各自寫死縮排（勾選框寬度一變就對不齊）。 */
+.opt { --opt-gap: 8px; display: grid; grid-template-columns: auto 1fr; column-gap: var(--opt-gap); align-items: center; }
+.opt > input[type="checkbox"] { margin: 0; }
+/* ★勾選框和文字中間的空隙也要點得到★（2026-10-18，Vercel 介面準則審查：實測 7px 空隙點下去不會切換）
+   label 往左伸進 column-gap、再用等量的 padding 把文字推回原位 —— 文字位置、下面 .hint 的對齊都不變 */
+.opt > label { cursor: pointer; margin-left: calc(-1 * var(--opt-gap)); padding-left: var(--opt-gap); }
+.opt > .hint { grid-column: 2; margin: 2px 0 0; }
+.opt > .opt { grid-column: 2; margin-top: 10px; }
+.opt > input:disabled + label { color: var(--muted); cursor: default; }
+.hint.err { color: var(--err); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hidden { display: none !important; }
+.est { display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+.est b { color: var(--fg); font-weight: 600; }
+
+/* Toast（§7.1 全域元件） */
+#toasts { position: fixed; right: 16px; bottom: 16px; z-index: 50;
+          display: grid; gap: 8px; max-width: min(420px, calc(100vw - 32px)); }
+.toast { padding: 10px 14px; border-radius: var(--r-md); font-size: 13px;
+         background: var(--panel); border: 1px solid var(--line);
+         box-shadow: var(--shadow-pop); animation: slidein var(--dur-base) var(--ease-out); }
+.toast.err { border-color: var(--err); }
+.toast.ok { border-color: var(--ok); }
+@keyframes slidein { from { opacity: 0; transform: translateY(6px); } }
+
+/* 效能檔位底下的三模型對照 —— 檔位一次決定三個模型，不是只有人聲分離 */
+.profile-models { width: 100%; border-collapse: collapse; font-size: 12px; }
+.profile-models td { padding: 3px 0; vertical-align: top; }
+.profile-models td:first-child { color: var(--muted); width: 5.5em; white-space: nowrap; }
+.profile-models .warn { color: var(--warn); }
+
+/* ── 批次佇列列 ──────────────────────────────────────────────────────
+   一次送多首時列出整批狀態。★沒有這個的話第 2 首之後完全看不見★
+   ——UI 原本只追蹤第一張票，其餘的事件全被濾掉（使用者實際回報）。 */
+.qstrip { display: grid; gap: 4px; margin-bottom: 10px; min-width: 0; }
+.qstrip .q { display: flex; flex-direction: column; gap: 3px; min-width: 0;
+             padding: 5px 8px; border-radius: var(--r-sm); font-size: 12px;
+             background: var(--panel-2); border: 1px solid transparent; }
+.qstrip .q .qrow { display: flex; gap: 8px; align-items: center; min-width: 0; }
+/* ★失敗原因完整顯示，而且不可以撐破版面★（2026-09-26 使用者回報）
+   舊版把整段 error 接在 `.qs` 後面，而 `.qs` 是 `flex: none` —— 永不收縮，
+   於是「所有歌詞來源都查無（lrclib 查無、qqmusic 查無…）」那種一百多字的
+   訊息橫向衝出卡片，後半段被切掉。★不截斷★ 被切掉的正是尾巴那句「可到
+   歌詞來源改選自備歌詞檔」——「怎麼辦」比「哪裡錯」更需要看到。
+   縮排對齊歌名的起點（圖示寬 1.4em ＋ gap 8px）。 */
+.qstrip .q .qerr { color: var(--err); font-size: 11px; overflow-wrap: anywhere;
+                   margin-left: calc(1.4em + 8px); }
+.qstrip .q .qi { flex: none; width: 1.4em; text-align: center; }
+.qstrip .q .qn { flex: 1; min-width: 0; overflow: hidden;
+                 text-overflow: ellipsis; white-space: nowrap; }
+.qstrip .q .qs { flex: none; color: var(--muted); font-size: 11px; }
+/* 正在跑的那一首要一眼看得出來 */
+.qstrip .q.running { border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+                     background: color-mix(in srgb, var(--accent) 8%, var(--panel-2)); }
+.qstrip .q.done .qi { color: var(--ok); }
+.qstrip .q.failed { border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+.qstrip .q.failed .qi, .qstrip .q.failed .qs { color: var(--err); }
+.qstrip .q.cancelled { opacity: .6; }
+.qstrip .q.queued { opacity: .75; }
+.qstrip .q.sel { outline: 2px solid color-mix(in srgb, var(--accent) 35%, transparent);
+                 outline-offset: -1px; }
+.qstrip .q[role="button"] { cursor: pointer; }
+
+/* ── 刪除確認對話框 ──────────────────────────────────────────────── */
+.dlg { border: 1px solid var(--line); border-radius: var(--radius);
+       background: var(--panel); color: var(--fg);
+       padding: 18px 20px; max-width: min(520px, 92vw); box-shadow: var(--shadow); }
+.dlg::backdrop { background: rgba(0, 0, 0, .45); }
+.dlg h3 { margin: 0 0 10px; font-size: 15px; overflow-wrap: anywhere; }
+.dlg-sum { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.dlg-sum b { font-variant-numeric: tabular-nums; }
+/* 明細可以捲，但捲到底要看得出來 —— 上下留漸層陰影提示還有內容 */
+.dlg-body { border-top: 1px solid var(--line); padding-top: 8px; font-size: 13px; line-height: 1.7; max-height: 46vh; overflow: auto; }
+.dlg-body ul { margin: 4px 0 10px; padding-left: 18px; }
+.dlg-body li { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.dlg-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px;
+             padding: 9px 10px; border-radius: var(--r-sm); font-size: 13px;
+             background: color-mix(in srgb, var(--err) 8%, transparent);
+             border: 1px solid color-mix(in srgb, var(--err) 28%, transparent); }
+.dlg-check input { margin-top: 3px; flex: none; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   頁面二、三：樣式設定頁與字幕時間軸頁（規格書 §7.3）
+   ══════════════════════════════════════════════════════════════════════ */
+.editor-wrap { max-width: var(--page-max); margin: 0 auto; padding: 14px 20px 60px;
+               display: grid; gap: 14px; }
+
+.editor-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+               padding: 4px 2px; }
+.editor-head .spacer { flex: 1; }
+/* 頁首的「← 回到製作頁」：與換歌選單、兩頁切換同高（23px）——
+   ★這一列不能變高★ 字幕時間軸頁的影片大小由剩下的高度決定（2026-10-13：a.btn 套上按鈕樣式後是 39px） */
+.editor-head a.btn { padding: 0 12px; line-height: 21px; font-size: 13px; }
+
+.editor-top { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  .editor-top { grid-template-columns: minmax(320px, 42%) minmax(0, 58%); align-items: start; }
+}
+/* ╔══════════════════════════════════════════════════════════════════════════╗
+   ║ ★★ 樣式設定頁：右邊的預覽要釘住 ★★（2026-09-14 使用者回報）              ║
+   ║                                                                          ║
+   ║ 左欄的參數很長（字型字級、六色配色、描邊陰影、版面、聲部、資訊卡），      ║
+   ║ 捲下去調的時候右邊預覽整個被捲出視窗 —— 而調樣式的當下正是最需要看       ║
+   ║ 預覽的時候。釘住之後：左欄自己捲，預覽留在原地。                         ║
+   ║                                                                          ║
+   ║ ★只有這一頁★ 時間軸頁共用 `.editor-top`，但那一頁是「一屏不捲」的版面，  ║
+   ║   釘住反而會壓壞它，所以走專屬 class。                                   ║
+   ║ ★`top` 與 `.col.sticky` 取同一個值★ 那是 topbar 的高度，兩處不一致的話， ║
+   ║   兩個頁面的釘住位置會差一截。                                           ║
+   ║ ★max-height ＋ overflow 要一起給★ 預覽本身（影片＋控制列＋重壓進度）在   ║
+   ║   矮視窗上可能比視窗還高；只給 sticky 不給高度上限，下半部會被切掉而且   ║
+   ║   捲不到 —— 給了上限它就自己捲，不影響左欄。                            ║
+   ╚══════════════════════════════════════════════════════════════════════════╝ */
+@media (min-width: 1100px) {
+  .preview-sticky { position: sticky; top: 68px;
+                    max-height: calc(100vh - 84px); overflow-y: auto; }
+}
+
+.editor-bottom .body { padding: 10px 0 0; }
+.card > h2 .spacer { flex: 1; }
+
+/* 樣式調整區：兩欄輸入並排，窄螢幕自動變一欄 */
+.style-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.style-row .field { flex: 1 1 0; min-width: 130px; }
+
+/* 掃過前／後各一組三色，用外框分組，免得六個色票混在一起分不清 */
+.color-group { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line);
+               border-radius: var(--r-md); background: var(--panel-2); }
+.color-group > b { font-size: 12px; color: var(--muted); }
+
+/* 顏色調整：色票 ＋ HEX 文字框並排 */
+.color-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.cfield { display: grid; gap: 5px; font-size: 13px; }
+.cfield > span { color: var(--muted); font-size: 12px; }
+.cpick { display: flex; gap: 6px; align-items: center; }
+.cpick input[type="color"] { width: 32px; height: 30px; padding: 2px; flex: none;
+                             border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel-2); }
+.cpick input[type="text"] { width: 100%; font-family: ui-monospace, monospace; text-transform: uppercase; }
+
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+
+/* 預覽區的快速拖曳／點擊跳轉時間軸 */
+.seekbar-row { flex-wrap: nowrap; }
+.seekbar-row input[type="range"] { flex: 1; min-width: 0; }
+.seekbar-row .hint { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 聲部樣式（男聲／女聲／合唱）——JS 動態生成，每一組沿用 .cfield 兩色 */
+.singer-grid { display: grid; gap: 12px; margin-top: 8px; }
+.singer-block { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line);
+                border-radius: var(--r-md); background: var(--panel-2); }
+.singer-block > b { font-size: 12px; }
+.singer-block .color-grid { grid-template-columns: 1fr 1fr; }
+
+/* 預覽舞台上的「正在重生預覽底片」覆蓋層 */
+/* ★z-index 要比拖框層高★ 重生預覽時整個舞台的內容都不算數，
+   框當然也不該浮在那張「正在處理」的黑幕上面。 */
+.stage .regen { position: absolute; inset: 0; display: grid; place-items: center; gap: 8px;
+                z-index: 7;
+                background: rgba(0, 0, 0, .72); color: #fff; text-align: center; padding: 20px; }
+.stage .regen .bar { background: rgba(255, 255, 255, .25); }
+.stage .regen .hint { color: #dfe3ea; }
+
+/* ── 自訂模糊區域的拖框層（2026-09-19，§4.3.3 的 region 模式）───────────
+   ★hidden 時絕對不能留下 pointer-events★ 這一層鋪滿整個舞台，忘了關掉
+   就會把播放器的點擊、拖曳全部吃光，而且症狀是「播放器莫名其妙點不動」，
+   很難聯想到是模糊設定那一區造成的。`.hidden` 本身是 display:none，
+   這裡再寫明一次是為了日後有人改成 opacity 隱藏時不會踩到。 */
+.stage .hs-overlay { position: absolute; inset: 0; z-index: 5; cursor: crosshair; }
+/* ★歌詞拖曳開著時，換成「只有框接事件」並浮到歌詞層之上★（2026-09-20）
+   實測：模糊框常常與下行橫帶重疊（框 673×187 就落在橫帶上），只讓歌詞層
+   的空白透下去還不夠 —— 重疊處仍然是橫帶接走。框是小而精確的目標，
+   該它優先；框以外的地方再交給橫帶。 */
+.stage.lyric-dragging .hs-overlay { z-index: 6; pointer-events: none;
+                                    cursor: default; }
+/* ★框本身也不接事件，只留「把手」★ 使用者的框常常是整片的（實測
+   1822×295 把兩條歌詞橫帶完全蓋住）—— 讓整個框接事件，就變成歌詞拖不動，
+   只是把問題倒過來。縮小搶事件的面積，兩邊才都有得點：
+     · ① 標籤 ＝ 移動整個框
+     · 四角   ＝ 縮放
+     · 框內其他地方 ＝ 透下去給歌詞橫帶 */
+.stage.lyric-dragging .hs-overlay .hs-box { pointer-events: none; }
+.stage.lyric-dragging .hs-overlay .hs-box > i,
+.stage.lyric-dragging .hs-overlay .hs-box > .tag { pointer-events: auto; }
+.stage.lyric-dragging .hs-overlay .hs-box > .tag { cursor: move; }
+.stage .hs-overlay.hidden { display: none; pointer-events: none; }
+
+/* 框線要在任何畫面上都看得見 —— 亮底片、暗底片、糊掉的背景都有可能。
+   ★用一深一淺兩層邊框★ 單色線條遇到同色背景就消失了。 */
+.hs-box { position: absolute; box-sizing: border-box;
+          border: 1px solid rgba(0, 0, 0, .85);
+          outline: 1px solid rgba(255, 255, 255, .9);
+          background: color-mix(in srgb, var(--accent) 16%, transparent); cursor: move; }
+.hs-box.sel { background: color-mix(in srgb, var(--accent) 28%, transparent);
+              outline-color: var(--accent); outline-width: 2px; }
+/* 框內的虛線＝羽化之後「真正全模糊」的範圍。字要落在這條線裡面才保證
+   糊得掉 —— 外圈是漸層帶，只有部分模糊。 */
+.hs-box .core { position: absolute; display: block; pointer-events: none;
+                border: 1px dashed rgba(255, 255, 255, .8);
+                box-shadow: 0 0 0 1px rgba(0, 0, 0, .55); }
+.hs-box .tag { position: absolute; left: 0; top: 0; padding: 0 5px;
+               font-size: 11px; line-height: 17px; color: #fff;
+               background: rgba(0, 0, 0, .7); pointer-events: none;
+               white-space: nowrap; }
+/* 把手：四個角。★要比視覺尺寸更好按★ 所以用 -4px 的負偏移把 10px 的方塊
+   壓在角上，實際可按範圍會超出框線外緣一點，貼著畫面邊緣的框才抓得到。 */
+.hs-box i { position: absolute; width: 10px; height: 10px; background: #fff;
+            border: 1px solid #1f2328; border-radius: var(--r-xs); }
+.hs-box i[data-h="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+.hs-box i[data-h="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+.hs-box i[data-h="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+.hs-box i[data-h="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+
+/* ── 原片字幕模糊的 CSS 近似（2026-09-19，§4.3.5）─────────────────────
+   「先做到可預覽」模式的底片不含模糊，這一層即時近似出「哪一塊會被糊」。
+   ★不設 z-index★ 見 editor.html 的說明：它必須留在 JASSUB 字幕下面。 */
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ ★★ JASSUB 的字幕層必須排在模糊近似層之上 ★★（2026-09-20 使用者回報）║
+   ║                                                                      ║
+   ║ 症狀：開「原片字幕模糊化」後，**落在模糊帶裡的那一行自家歌詞被一起  ║
+   ║ 糊掉**（實測〈藉口〉band 0.30：下行 y 871–981 在帶內被糊，上行      ║
+   ║ y 645–755 只差 1px 逃過）。                                          ║
+   ║                                                                      ║
+   ║ ★根因是 editor.html 那段註解的假設錯了★ 它寫「JASSUB 是動態 append  ║
+   ║ 到 stage 末尾，所以模糊層放在前面就自然在它下面」—— 但 JASSUB 實際  ║
+   ║ 是 `video.insertAdjacentElement("afterend", …)`，**插在 video 的正   ║
+   ║ 後方**，永遠排在 .hs-approx 之前。於是 backdrop-filter 反過來把字幕 ║
+   ║ 當成背景糊掉了。                                                     ║
+   ║                                                                      ║
+   ║ 靠 DOM 順序不可靠（插入位置是第三方程式決定的），改用 z-index 明確   ║
+   ║ 指定：字幕 1 > 模糊層 auto，而仍低於拖曳層（5）與重生遮罩（6）——    ║
+   ║ 那兩層本來就該蓋在字幕上面才點得到。                                 ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+.stage .JASSUB { z-index: 1; }
+
+/* 欄位標題後面的「內建 X」：只是提示，不要搶走標題本身的注意力。 */
+.field span .dflt { color: var(--muted); font-weight: normal;
+                    font-size: 11px; white-space: nowrap; }
+/* 背景即時預覽（2026-10-05）：靜態畫面層與左上角的小標籤。
+   靜態層不設 z-index —— 要在字幕（JASSUB 的 z-index 1）底下，理由同模糊層。 */
+.stage .bg-still { position: absolute; inset: 0; width: 100%; height: 100%;
+                   object-fit: cover; pointer-events: none; }
+.stage .bg-still.hidden, .stage .bg-live-badge.hidden { display: none; }
+.stage .bg-live-badge { position: absolute; left: 8px; top: 8px; z-index: 2;
+                        padding: 3px 8px; border-radius: var(--r-sm); font-size: 12px;
+                        color: #fff; background: rgba(0, 0, 0, .55); pointer-events: none;
+                        max-width: calc(100% - 16px); white-space: nowrap;
+                        overflow: hidden; text-overflow: ellipsis; }
+.stage .hs-approx { position: absolute; inset: 0; pointer-events: none; }
+.stage .hs-approx.hidden { display: none; }
+.stage .hs-approx > i { position: absolute; display: block; }
+
+/* ── 歌詞行的拖曳層（2026-09-19，§8.2.2）──────────────────────────────
+   與模糊框那層同一套：百分比定位、hidden 時務必關掉 pointer-events。 */
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ ★★ 這一層只有「橫帶」可以接滑鼠，空白處要透下去 ★★（2026-09-20）     ║
+   ║                                                                      ║
+   ║ 使用者回報：開了「在預覽畫面上拖曳歌詞位置」之後，**模糊框就拖不動** ║
+   ║ 了。兩層都是 z-index:5，而這一層排在 DOM 後面 —— 它整片蓋住舞台，    ║
+   ║ 把 `.hs-overlay` 的事件全部吃掉。                                    ║
+   ║                                                                      ║
+   ║ ★不要用互斥解★ 使用者要的是兩個都能調，不是被告知「一次只能開一個」。║
+   ║ 讓容器 `pointer-events: none`、只有 `.lyric-row` 收事件，兩層就共存： ║
+   ║ 點在橫帶上＝拖歌詞，點在別處＝落到下面的模糊框層。                   ║
+   ║                                                                      ║
+   ║ ★事件仍然冒泡得上來★ 監聽器掛在容器上（事件委派），子元素是          ║
+   ║ `auto` 就收得到；但 `setPointerCapture` 必須改抓 `.lyric-row`，       ║
+   ║ 容器是 `none` 的時候抓不住指標。                                     ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+.stage .lyric-overlay { position: absolute; inset: 0; z-index: 5;
+                        pointer-events: none; }
+.stage .lyric-overlay.hidden { display: none; pointer-events: none; }
+.stage .lyric-overlay .lyric-row { pointer-events: auto; }
+
+/* 一條橫帶 ＝ 一行歌詞的位置與字高。半透明才看得到底下的字對不對得上。 */
+.lyric-row { position: absolute; box-sizing: border-box; cursor: grab;
+             border: 1px dashed rgba(255, 255, 255, .85);
+             box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
+             background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.lyric-row:active { cursor: grabbing; }
+.lyric-row.alt { background: rgba(255, 196, 88, .20); border-style: solid; }
+.lyric-row .tag { position: absolute; left: 0; top: -17px; padding: 0 5px;
+                  font-size: 11px; line-height: 17px; color: #fff;
+                  background: rgba(0, 0, 0, .72); pointer-events: none;
+                  white-space: nowrap; }
+
+/* 左欄的框清單：一列一個框，數字可微調 */
+.hs-region-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+                 padding: 5px 6px; margin-bottom: 4px; border-radius: var(--r-sm);
+                 background: var(--panel-2); }
+.hs-region-row.sel { outline: 2px solid var(--accent); }
+.hs-region-row .tag { flex: none; min-width: 20px; font-size: 12px; color: var(--muted); }
+.hs-region-row label { display: flex; align-items: center; gap: 3px;
+                       font-size: 12px; color: var(--muted); }
+.hs-region-row input { width: 62px; }
+/* 時段（2026-10-09）：獨佔一行、小一號；空白＝從頭／到尾 */
+.hs-region-row .hs-time { flex-basis: 100%; display: flex; align-items: center; gap: 4px;
+                          padding-left: 26px; font-size: 12px; color: var(--muted); }
+.hs-region-row .hs-time input { width: 64px; }
+/* 預覽上不在時段內的框：變淡、虛線（還是拖得動、改得到） */
+.hs-box.off { opacity: .45; border-style: dashed; }
+
+/* ── 波形＋逐字時間軸（區塊 C）─────────────────────────────────────── */
+.tl-layout { display: flex; align-items: stretch; min-width: 0; border-top: 1px solid var(--line); }
+.tl-lines { flex: none; width: 190px; max-height: 420px; overflow-y: auto;
+            border-right: 1px solid var(--line); }
+.tl-lines ul { list-style: none; margin: 0; padding: 4px; }
+.tl-lines li { padding: 6px 8px; border-radius: var(--r-sm); cursor: pointer; font-size: 12px;
+               display: grid; gap: 2px; }
+.tl-lines li:hover { background: var(--panel-2); }
+.tl-lines li.active { background: color-mix(in srgb, var(--accent) 16%, var(--panel-2));
+                       outline: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.tl-lines li .ln-time { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tl-lines li .ln-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 歌詞行的多選與聲部標籤（2026-09-23）──────────────────────────────
+   ★選取與「正在唱」要一眼分得開★ 正在唱＝淺底＋外框（跟著播放走），
+   選取＝深一點的底＋左側粗色條（點了才會變）。點一行時兩者會同時出現，
+   播放往下走之後外框移走、色條留著，就看得出哪幾行是自己選的。
+   ★要排在 .active 後面★ 同權重，後寫的底色才蓋得過去。 */
+.tl-lines li { user-select: none; }            /* Shift＋點選不要順便反白一大段文字 */
+.tl-lines li .ln-edit { user-select: text; }
+.tl-lines li.sel { background: color-mix(in srgb, var(--accent) 26%, var(--panel));
+                   box-shadow: inset 4px 0 0 var(--accent); }
+.tl-lines li.sel:hover { background: color-mix(in srgb, var(--accent) 32%, var(--panel)); }
+
+/* 工具列：一列、固定高度。★不可換行★ 說明文字長短會隨選取改變，
+   一換行整份清單就被往下推 —— 讓說明文字自己省略，按鈕維持原位。 */
+.ln-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+          border-bottom: 1px solid var(--line); flex-wrap: nowrap; }
+.ln-bar .btn { flex: none; }
+/* 「全選」⇄「取消全選」會換字，先把寬度留給長的那個，按鈕列才不會跟著跳 */
+.ln-bar #lineSelAll { min-width: 5.5em; }
+.ln-bar .ln-sel-info { flex: 1; min-width: 0; font-size: 12px;
+                       overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 手機寬度：一列塞不下時說明文字會被擠到只剩一個「…」（375px 實測 15px）。
+   改成固定兩列 —— 說明獨佔第一列、按鈕在第二列；兩列都一直在，
+   所以選取前後高度一樣，不會推動清單。按鈕上的圖示也收掉省寬度。 */
+@media (max-width: 560px) {
+  .ln-bar { flex-wrap: wrap; gap: 6px 4px; }
+  .ln-bar .ln-sel-info { order: -1; flex-basis: 100%; }
+  .ln-bar .ln-emoji { display: none; }
+}
+
+/* 聲部標籤：圓點用主題的已唱字色，文字維持一般字色 ——
+   有些主題的聲部色很淺（黃、粉），拿來當字色在淺色底上會看不清楚。 */
+.ln-singer { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px;
+             padding: 0 6px; border-radius: var(--r-pill); font-size: 11px; line-height: 16px;
+             color: var(--fg); vertical-align: 1px;
+             border: 1px solid color-mix(in srgb, var(--sc) 55%, transparent);
+             background: color-mix(in srgb, var(--sc) 14%, transparent); }
+.ln-singer::before { content: ""; width: 7px; height: 7px; border-radius: 50%;
+                     background: var(--sc); }
+.ln-singer.mix { --sc: var(--muted); }
+
+.tl-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; position: relative;
+             max-height: 420px; background: var(--panel-2); }
+/* ★游標由 JS 決定，CSS 不要硬寫★ 色塊邊緣是「調長度」(↔)、中間是
+   「整字平移」(手)，兩者手感不同，靠 :hover/:active 這種靜態規則分不出來。
+   見 editor.js 的 onHoverCursor。 */
+.tl-scroll canvas { display: block; cursor: default; }
+/* 整條時間軸的寬度由 #tlInner 撐開（寬高由 sizeCanvases 寫入）；畫布只畫看得到的
+   那一段、絕對定位在目前捲到的地方（left 由 drawTimeline 寫入，2026-10-04）。 */
+.tl-inner { position: relative; }
+/* ★touch-action: pan-y★（2026-10-17，impeccable harden）觸控時左右滑動交給程式（拖字、調長度），
+   不讓瀏覽器拿去橫向捲動 —— 否則一拖就被取消。上下仍可捲頁面；時間軸左右捲動用捲軸、
+   縮放鈕或跟著播放頭走。被取消的拖曳另有 onPointerCancel 整個還原。 */
+#tlCanvas { position: absolute; top: 0; left: 0; touch-action: pan-y; }
+/* 縮放按鈕：三顆擠在一起當一組，百分比固定寬度（數字變了按鈕不跳動） */
+.tl-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.tl-zoom .btn { padding-left: 8px; padding-right: 8px; }
+/* 問題跳轉（2026-10-10）：◀ 第 3／27 個：信心度低 ▶。文字可長可短，不換行 */
+.tl-issues { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.tl-issues .btn { padding-left: 7px; padding-right: 7px; min-width: 0; }
+.tl-issues .hint { white-space: nowrap; }
+/* 🔇 和聲視窗的靜音時段清單：段數多時捲動，不把視窗撐出畫面 */
+.bk-list { max-height: 40vh; overflow-y: auto; margin: 6px 0; }
+#tlZoomLabel { min-width: 54px; font-variant-numeric: tabular-nums; }
+/* 播放頭：一條 2px 的線，位置用 transform 推 —— 只走合成、不重繪。
+   ★不要改回 canvas★ 與時間軸同寬的 canvas 每幀 clearRect 790 萬像素，
+   會把整頁拖慢到音訊斷斷續續（見 timeline.html 該元素的說明）。 */
+#tlPlayhead {
+  position: absolute; top: 0; left: 0; width: 2px;
+  background: var(--err); pointer-events: none;
+  will-change: transform;
+}
+
+/* 時間軸的標題列：標題 ＋ 批次操作合併成一列（2026-09-14）
+   原本分成 `h2` 與 `.tl-tools` 兩列，合計 106px **全部是控制項不是內容**。
+   影片的寬度由高度經 16:9 反推，省下的高度會直接變成更大的畫面。 */
+/* ★這一列的高度直接換成影片的大小★ padding 與按鈕都收緊：
+   h2 預設 padding 是 11px，按鈕是 8px 14px —— 在這一頁那是純浪費，
+   每省 1px 影片就多 1px 高、約多 1.8px 寬。 */
+.tl-head { flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+.tl-head .btn, .tl-head select, .tl-head input { padding-top: 3px; padding-bottom: 3px; }
+.tl-head label.hint { display: flex; align-items: center; gap: 6px; }
+.tl-head .row { display: flex; align-items: center; }
+/* ★#selInfo 不可以被擠掉★ 使用者要一直看得到「整首平移」會動到哪些字。
+   它跟在標題後面，用 spacer 把其餘控制項推到右邊。 */
+.tl-head #selInfo { flex: none; }
+/* 那段「⚠ 信心度…」的長說明收進這個圖示的說明框。tabindex 讓鍵盤（與手機
+   點一下）也叫得出來。★不用原生 title★ 見 timeline.html 那段註解。 */
+.tl-legend { cursor: help; font-size: 15px; line-height: 1; padding: 0 2px;
+             position: relative; }
+.tl-legend:focus-visible { outline: 2px solid var(--accent); border-radius: var(--r-xs); }
+/* 往左下展開：圖示在工具列右半邊，往右開會衝出畫面。
+   ★z-index 要蓋過下方的波形與播放頭★（播放頭 div 與框選層都在 tl-scroll 裡） */
+.tl-legend-tip { display: none; position: absolute; top: calc(100% + 8px); right: -6px;
+                 z-index: 30; width: max-content; max-width: min(460px, 90vw);
+                 padding: 10px 12px; background: var(--panel); color: var(--fg);
+                 border: 1px solid var(--line); border-radius: var(--r-md);
+                 box-shadow: var(--shadow-pop);
+                 font-size: 13px; font-weight: 400; line-height: 1.65;
+                 text-align: left; white-space: normal; cursor: default; }
+.tl-legend-tip b { display: block; margin-bottom: 4px; font-weight: 600; }
+.tl-legend-tip span { display: block; }
+.tl-legend:hover .tl-legend-tip,
+.tl-legend:focus .tl-legend-tip { display: block; }
+/* ★窄螢幕改成貼底的面板★ 工具列在 1100px 以下會換行，圖示可能跑到最左邊，
+   「往左下展開」就會衝出畫面左緣。固定在畫面底部、左右各留 16px 最保險。 */
+@media (max-width: 1099px) {
+  .tl-legend-tip { position: fixed; top: auto; bottom: 16px; left: 16px; right: 16px;
+                   width: auto; max-width: none; }
+}
+
+/* 選取字的左右邊界微調（2026-09-24）：「左界 ◀ ▶ 右界 ◀ ▶」收成一組。
+   ★箭頭按鈕收窄★ 這一列的高度就是影片的大小（見上面 .tl-head 的說明），
+   四顆按鈕若照一般寬度排，窄一點的視窗就會多折一列。 */
+/* ★不加外框與上下 padding★ 實測加了外框整列會高 3px、影片跟著窄 5px
+   （2026-09-24，1440×900）—— 分組靠「左界／右界」兩個字就夠清楚。 */
+.tl-edge { display: inline-flex; align-items: center; gap: 3px; flex: none; }
+.tl-edge .hint { margin: 0 2px 0 4px; }
+.tl-edge .hint:first-child { margin-left: 0; }
+.tl-edge .btn { padding-left: 7px; padding-right: 7px; min-width: 0; }
+/* 提示與箭頭疊在同一格（2026-10-16）：寬度取兩者較寬的那個，切換時工具列不重排 */
+.tl-edge .edge-stack { display: inline-grid; align-items: center; }
+.tl-edge .edge-stack > * { grid-area: 1 / 1; }
+.tl-edge .edge-ctl { display: inline-flex; align-items: center; gap: 3px; }
+.tl-edge .edge-hint { font-size: 12px; color: var(--muted); padding: 0 4px; white-space: nowrap; visibility: hidden; }
+.tl-edge.empty .edge-hint { visibility: visible; }
+.tl-edge.empty .edge-ctl { visibility: hidden; }
+
+.tl-solo { position: relative; }
+
+/* ── 快捷鍵設定視窗（2026-09-24）─────────────────────────────────── */
+.kbd-dlg { width: min(640px, 94vw); max-width: none; }
+.kbd-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px;
+             margin: 8px 0 10px; font-size: 13px; }
+.kbd-steps label { display: flex; align-items: center; gap: 6px; }
+.kbd-steps input { width: 5.5em; }
+.kbd-list { max-height: min(56vh, 520px); }
+.kbd-list h4 { margin: 12px 0 4px; font-size: 12px; color: var(--muted); font-weight: 600; }
+.kbd-list h4:first-child { margin-top: 2px; }
+.kbd-row { display: grid; grid-template-columns: 1fr auto auto; align-items: center;
+           gap: 6px 10px; padding: 5px 4px; border-radius: var(--r-sm); }
+.kbd-row:hover { background: var(--panel-2); }
+.kbd-row.recording { outline: 2px solid var(--accent); outline-offset: -2px; }
+.kbd-row .kbd-name { font-size: 13px; min-width: 0; }
+.kbd-row .kbd-note { grid-column: 1 / -1; font-size: 12px; color: var(--warn); }
+.kbd-row .kbd-note .btn { margin-left: 6px; }
+.kbd-row .kbd-acts { display: flex; gap: 4px; }
+.kbd-row .kbd-acts .btn { padding: 2px 8px; font-size: 12px; }
+/* 組合鍵的顯示：鍵帽風格，未設定時淡化 */
+kbd.kbd-key { display: inline-block; min-width: 5.5em; text-align: center;
+              padding: 2px 8px; border: 1px solid var(--line); border-bottom-width: 2px;
+              border-radius: var(--r-sm); background: var(--panel-2); color: var(--fg);
+              font: 600 12px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
+kbd.kbd-key.unset { color: var(--muted); font-weight: 400; border-style: dashed; }
+kbd.kbd-key.changed { border-color: var(--accent); }
+.kbd-msg { min-height: 1.2em; margin: 8px 0 0; }
+.kbd-foot { justify-content: space-between; margin-top: 12px; flex-wrap: wrap; gap: 8px; }
+/* 手機寬度：名稱獨占一列，鍵帽與按鈕排到下一列 */
+@media (max-width: 560px) {
+  .kbd-row { grid-template-columns: 1fr auto; }
+  .kbd-row .kbd-name { grid-column: 1 / -1; }
+}
+
+
+/* 逐字色塊的右鍵選單 */
+.ctx { position: fixed; z-index: 60; min-width: 210px; padding: 4px;
+       background: var(--panel); border: 1px solid var(--line);
+       border-radius: var(--r-md); box-shadow: var(--shadow-pop); }
+.ctx button { display: block; width: 100%; text-align: left; padding: 7px 10px;
+              border: 0; border-radius: var(--r-sm); background: transparent;
+              color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
+.ctx button:hover:not(:disabled) { background: var(--panel-2); }
+.ctx button:disabled { opacity: .4; cursor: not-allowed; }
+.ctx .ctx-head { padding: 6px 10px 2px; font-size: 11px; color: var(--muted); }
+.ctx .ctx-sep { height: 1px; margin: 4px 6px; background: var(--line); }
+/* 會刪東西的選項用錯誤色，跟聲部那幾項分得開 */
+.ctx button.danger { color: var(--err); }
+/* 行清單：空白行（沒有任何字）—— 淡色說明，不是一列看不出是什麼的空白 */
+.ln-blank { color: var(--muted); font-style: italic; font-size: 12px; }
+
+/* 框選矩形（Shift ＋ 拖曳） */
+.tl-marquee { position: absolute; z-index: 4; pointer-events: none;
+              border: 1px solid var(--accent);
+              background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* 雙擊色塊就地編輯文字用的浮動輸入框（JS 動態定位） */
+.word-edit { position: absolute; z-index: 5; font: inherit; font-size: 13px;
+             padding: 2px 4px; border: 2px solid var(--accent); border-radius: var(--r-xs);
+             background: var(--panel); color: var(--fg); }
+
+@media (max-width: 640px) {
+  .tl-layout { flex-direction: column; }
+  .tl-lines { width: 100%; max-height: 140px; border-right: 0; border-bottom: 1px solid var(--line); }
+}
+
+/* ── 時間軸頁（timeline.html）的版面 ─────────────────────────────────
+   ╔══════════════════════════════════════════════════════════════════╗
+   ║ ★★ 拆頁的唯一目的：拖時間軸時看得到影片 ★★                        ║
+   ║   所以「行清單｜預覽」這一排必須擠得進第一屏，下面的時間軸才不會   ║
+   ║   被推出畫面 —— 否則就跟拆之前一樣要上下捲。                       ║
+   ║                                                                  ║
+   ║ 兩件事撐高了這一排，各自對應下面一段規則：                        ║
+   ║   1. 行清單有幾十行 → 它的自然高度就是幾十行的總和（實測 1203px， ║
+   ║      把時間軸推到 y=1382）。改成絕對定位，讓它**不產生**自然高度， ║
+   ║      這一排的高度就完全由右邊的預覽卡決定，清單自己內捲。          ║
+   ║   2. 影片寬度 = 欄寬 → 螢幕越寬影片越高。給右欄一個上限寬度，      ║
+   ║      多出來的寬度讓給行清單（歌詞看得更完整，也貼近參考版面）。    ║
+   ╚══════════════════════════════════════════════════════════════════╝ */
+body[data-page="timeline"] {
+  /* ★上排的高度下限＝影片下限 ＋ 控制列★（2026-09-14）
+     影片 260px（`.stage` 的 min-height）＋ 進度列／控制列實測共約 106px。
+     上排壓到這個高度就不再縮，改讓 `.editor-wrap` 捲動。
+     （2026-09-14 兩次下修：「套用並重壓」移進標題列 470→410；
+     整條標題列拿掉、按鈕移到控制列 410→366。）
+
+     ★這個數字不得已寫死★ 專案其他地方一律避免硬扣像素（見上方「用 body
+     flex 而不是寫死 100vh - 56px」），但這裡沒有替代品：grid 的 min-content
+     會被 `.stage` 的 aspect-ratio 主導、算出完全不同的值。
+     **控制列若增減按鈕，記得回來調這個數字。** */
+  --tl-top-min: 366px;
+}
+body[data-page="timeline"] .editor-top { align-items: stretch; min-height: 0; }
+
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ ★★ 滿版工作台版面：整頁剛好一屏，完全不捲 ★★（2026-09-11）           ║
+   ║                                                                      ║
+   ║ 這一頁的成敗就在「影片與時間軸同時看得到」。先前用 vh 給影片上限，   ║
+   ║ 只是把溢出壓小，1000px 高的視窗下時間軸底部仍在 1081。                ║
+   ║                                                                      ║
+   ║ 改成三段式：標頭 auto、上排 1fr（吃掉所有剩餘空間）、時間軸 auto。   ║
+   ║ 影片改由**剩餘高度**決定大小 —— 螢幕高就大、螢幕矮就自動縮，         ║
+   ║ 永遠不會把下面的時間軸推出畫面。                                      ║
+   ║                                                                      ║
+   ║ ★用 body flex 而不是寫死 100vh - 56px★ topbar 會因為字級或換行改變   ║
+   ║   高度，硬扣一個數字遲早對不上；讓它自己當 flex item 就永遠準。       ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+@media (min-width: 1100px) {
+  body[data-page="timeline"] {
+    height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+  }
+  /* ★選歌畫面在這一頁會縮水★（2026-09-14 使用者回報兩頁清單寬度不一致）
+     `.layout` 寫的是 `max-width: 1440px; margin: 0 auto` —— 那是 block
+     容器裡的標準置中寫法（撐滿寬度、再置中）。但這一頁的 body 是
+     `display: flex; flex-direction: column`，**flex 容器裡的 auto margin
+     會吸收剩餘空間**，把項目壓回內容寬度再置中。同一份 HTML 因此在樣式頁
+     是滿版、在時間軸頁只剩約 450px。明寫 width 讓它跟樣式頁一致。 */
+  body[data-page="timeline"] #pickView { width: 100%; }
+  body[data-page="timeline"] .topbar { flex: none; }
+  body[data-page="timeline"] .editor-wrap {
+    flex: 1; min-height: 0; padding-bottom: 14px; width: 100%;
+    /* ★這一列可以壓到 0，但 .editor-top 自己要有下限★
+       （2026-09-14 使用者回報「版面跑掉」「影片浮在時間軸上」才抓到）
+
+       `minmax(0, 1fr)` 允許列高被壓到 0。視窗一矮，列高壓過頭，卡片內容
+       （影片已經在 min-height: 260px 的下限、加上控制列與「套用並重壓」）
+       **溢出到列外面** —— 而 grid 的總高度不會因為子項溢出而增加，
+       `scrollHeight` 始終等於 `clientHeight`，下面那行 `overflow: auto`
+       **永遠不會觸發**。實測（1920 寬）：視口高 880px 起按鈕開始超出卡片，
+       640px 超出 259px，捲軸從頭到尾沒出現過。
+
+       ★不能改成 `minmax(min-content, 1fr)`★ 試過，會矯枉過正：`.stage` 有
+       `aspect-ratio: 16/9`，min-content 高度因此算成「容器寬 × 9/16」
+       （實測 458px）而不是我們要的 260px 下限 —— 影片從此固定在最大尺寸、
+       完全不縮，連 1000px 的視口都要捲 113px，「整頁一屏」的設計直接失效。
+
+       ★下限也不能只寫在 `.editor-top` 的 min-height 上★ 也試過，沒有用：
+       grid item 的 min-height 撐不開 `minmax(0, 1fr)` 的軌道 —— 內容是
+       470px 高，軌道卻還是被壓到更小，內容就**溢出並疊到下一列**。實測
+       視口 760px 時，時間軸區的頂端(447) 跑到預覽卡底部(589) 之上，兩塊
+       重疊 142px，看起來就是「影片浮在時間軸上面」。
+
+       所以下限必須寫在**軌道定義**裡（`minmax(下限, 1fr)`），軌道才會真的
+       停在那個高度、把 grid 總高撐過容器，`overflow: auto` 也才接得到手。 */
+    grid-template-rows: auto minmax(var(--tl-top-min), 1fr) auto;
+    /* ★放不下時讓內容區自己捲，不要裁掉★ 視窗太矮（例如 1200×760）時，
+       影片已經縮到下限仍然塞不下 —— 這時寧可捲一點，也不能把「套用並
+       重壓」或時間軸切掉變成點不到。捲的是這一層，所以導覽列固定不動。 */
+    overflow: auto;
+  }
+
+  /* 預覽卡：控制列固定高度，影片吃掉剩下的 */
+  body[data-page="timeline"] .editor-top > .card:last-child {
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  body[data-page="timeline"] .editor-top > .card:last-child > .body {
+    flex: 1; min-height: 0; display: flex; flex-direction: column;
+    /* 讓底下的 .stage 能用 cqw 問「我這一欄實際上多寬」 */
+    container-type: inline-size;
+  }
+  /* ★影片的高度由 flex 決定、寬度由 16:9 反推★
+     `align-self: center` 不可省 —— 欄位預設 stretch 會把寬度拉滿，
+     aspect-ratio 就失效了。
+
+     ★max-height 必須用 cqw，不能自己用 vw 推算欄寬★（實測踩到）
+       原本寫成 `min(1440px, 100vw - 40px) * 0.62 - 28px`，看起來算得出來，
+       但版面還有 grid gap、捲軸寬度等等沒算進去，實測高估約 40px ——
+       高度沒被夾住、寬度卻被 max-width:100% 夾住，box 變成 824×486，
+       比例 1.695 而不是 1.778，**影片被拉扁**。
+       `100cqw` 是容器自己回報的實際寬度，不必猜。 */
+  body[data-page="timeline"] .stage {
+    /* ★下限 260px★ 再往下縮就看不清字幕對齊了（實測 1200×760 會掉到
+       249×140，那個尺寸等於沒有預覽）。碰到下限之後改由上面的
+       `overflow: auto` 接手，讓頁面捲一點點而不是把影片壓爛。 */
+    flex: 1; min-height: 260px; width: auto; align-self: center; max-width: 100%;
+    max-height: calc(100cqw * 9 / 16);
+  }
+}
+body[data-page="timeline"] .editor-top > .card:first-child {
+  display: flex; flex-direction: column; min-height: 0;
+}
+/* position:relative ＋ 裡面的 inset:0，就是「不要把清單的自然高度算進版面」 */
+body[data-page="timeline"] .editor-top > .card:first-child > .body {
+  flex: 1; min-height: 0; display: block; position: relative; padding: 0;
+}
+.tl-lines.tl-lines-full {
+  position: absolute; inset: 0;
+  width: auto; max-height: none; border-right: none; overflow-y: auto;
+}
+/* 沒有左側行清單的時間軸容器：波形吃滿整個頁寬 */
+.tl-solo { display: flex; min-width: 0; border-top: 1px solid var(--line); }
+
+@media (min-width: 1100px) {
+  /* ★影片要夠大才對得準★（2026-09-11 使用者回報）
+     原本給影片上限 620px、其餘全歸行清單，結果清單寬得用不完、影片卻小。
+     改成固定比例，影片拿多數：歌詞行只要看得到整句就夠了。 */
+  body[data-page="timeline"] .editor-top {
+    grid-template-columns: minmax(220px, 38%) minmax(0, 62%);
+  }
+}
+
+/* 窄螢幕（手機／平板直立）改回垂直堆疊：這時清單要有自己的高度，
+   絕對定位會讓卡片塌成只剩標題列。 */
+@media (max-width: 1099px) {
+  body[data-page="timeline"] .editor-top > .card:first-child > .body { position: static; }
+  .tl-lines.tl-lines-full { position: static; max-height: 34vh; }
+  /* 小螢幕上「先看到影片」比先看到歌詞行重要，把預覽卡排到最前面 */
+  body[data-page="timeline"] .editor-top > .card:first-child { order: 2; }
+  body[data-page="timeline"] .editor-top > .card:last-child { order: 1; }
+}
+
+/* ── 字幕時間軸頁：預覽下方的控制列要維持一排（2026-10-16 impeccable critique）──
+   ★折成兩行就會壓到下方時間軸★ 這一列的高度算在 --tl-top-min 裡（見上方），
+   1366 寬時它折行，「產生成品」只剩上半截。依預覽卡實際寬度（.body 是
+   inline-size container）分兩段收緊：先縮間距與內距，再把「上一行／下一行」
+   收成圖示（aria-label 保留名稱）。不動按鈕高度，影片大小不變。
+   ★斷點是量出來的★ 1440×900 卡片內寬約 800px、1366×768 約 755px。 */
+@container (max-width: 860px) {
+  .ctl-row { gap: 6px; }
+  .ctl-row > .btn { padding-left: 10px; padding-right: 10px; }
+}
+@container (max-width: 780px) {
+  .ctl-row .lbl { display: none; }
+  .ctl-row > .btn { padding-left: 9px; padding-right: 9px; }
+}
+
+/* ── 批次佇列頁（queue.html §7.4）──────────────────────────────────── */
+
+/* 佇列狀態列：五個數字一字排開。有值的才上色，零的淡掉 ——
+   使用者掃一眼要能立刻看出「有沒有失敗的」。 */
+.qstats { display: flex; gap: 8px; flex-wrap: wrap; }
+.qstat { flex: 1 1 90px; padding: 10px 12px; border: 1px solid var(--line);
+         border-radius: var(--r-md); background: var(--panel-2); text-align: center; opacity: .55; }
+.qstat.on { opacity: 1; }
+.qstat b { display: block; font-size: 20px; line-height: 1.1; }
+.qstat span { font-size: 11px; color: var(--muted); }
+.qstat[data-k="failed"].on b { color: var(--err); }
+.qstat[data-k="running"].on b { color: var(--accent-ink); }
+.qstat[data-k="done"].on b { color: var(--ok); }
+
+/* 工作清單表格。★寬表一律包在自己的水平捲軸裡★ 讓 body 橫向捲動的話，
+   整頁的版面（含上面的狀態列）都會跟著位移，在手機上尤其難用。 */
+.tbl-scroll { overflow-x: auto; border-top: 1px solid var(--line); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.tbl th, .tbl td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.tbl th { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .03em;
+          background: var(--panel-2); position: sticky; top: 0; z-index: 1; }
+.tbl tr:hover td { background: var(--panel-2); }
+.tbl td.nm { max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+             white-space: nowrap; font-weight: 600; }
+.tbl td .bar { min-width: 90px; }
+.tbl td.acts { white-space: nowrap; }
+/* 批次佇列的「操作」欄：動作｜前往｜移除 三段（2026-10-13，queue.js 的 rowActions）
+   ★動作那一格固定寬度★ 每列的動作 0–2 顆，不固定的話後面的圖示組每列左右錯位 */
+.acts-wrap { display: flex; align-items: center; gap: 14px; }
+/* 最右邊：🗑 刪除工作區＋✕ 從清單拿掉，兩顆之間留一點空，免得按錯 */
+.act-rm { display: inline-flex; gap: 6px; flex: none; }
+/* 批次佇列的勾選欄與「已選 N 個」列（2026-10-15） */
+.tbl .pick-col { width: 28px; padding-right: 0; text-align: center; }
+.tbl tr.chosen td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.sel-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+           border-bottom: 1px solid var(--line); font-size: 13px;
+           background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.sel-bar > span { flex: 1; }
+.act-main { display: flex; gap: 6px; width: 10.5em; flex: none; }
+/* 前往：五顆同寬的圖示連成一組（像分段按鈕），跟上面「會做事」的按鈕一眼分得開 */
+.act-nav { display: inline-flex; flex: none; }
+.act-nav .btn { width: 32px; padding-left: 0; padding-right: 0; justify-content: center;
+                border-radius: 0; margin-left: -1px; }
+.act-nav .btn:first-child { border-radius: var(--r-md) 0 0 var(--r-md); margin-left: 0; }
+.act-nav .btn:last-child { border-radius: 0 var(--r-md) var(--r-md) 0; }
+.act-nav .btn:hover:not(:disabled) { position: relative; z-index: 1; }
+/* ★圖示底下加兩個字★（2026-10-16，使用者選方案 B）圖示一行、小字一行，直排置中。
+   寬度從 32px 加到 46px（「時間軸」「工作區」三個字放得下）；🗑 ✕ 同一套，40px。 */
+.act-nav .btn, .act-rm .btn {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 40px; line-height: 16px; padding-top: 2px; padding-bottom: 2px;
+  gap: 0;   /* a.btn 有 gap: 4px —— 不歸零的話「樣式」「時間軸」（是連結）的小字會比其他顆低 4px */
+}
+.act-nav .btn { width: 46px; }
+.act-rm .btn { width: 40px; padding-left: 0; padding-right: 0; }
+/* 行高寫死（圖示 16px、小字 12px）：各個 emoji 字形高度不一，用 1.x 倍行高時每顆的小字會高低不齊 */
+/* 11px（2026-10-16 audit：10px 低於功能性文字的下限） */
+.act-nav .btn small, .act-rm .btn small { display: block; font-size: 11px; line-height: 12px; color: var(--muted);
+                                          margin-top: 2px; white-space: nowrap; }
+.act-rm .btn.danger small { color: inherit; }
+/* 「狀態」欄徽章底下那一行：正在做什麼／下一步做什麼（queue.js 的 statusLine） */
+.tbl .st-line { display: block; margin-top: 3px; font-size: 12px;   /* 11→12：說明文字用 hint 的字級（2026-10-17 polish） */
+                color: var(--muted);
+                white-space: normal; max-width: 15em; line-height: 1.4; }
+
+/* ── 狀態徽章：批次佇列的 .pill ＋ 製作頁工作區清單／換歌選單／選歌清單的 .phase-chip ──
+   ★大小、字重、內距全部一樣，只用顏色分★（2026-10-13 使用者回報「按鈕大小、字有的粗體有的
+   沒粗體，看起來很亂」）原本「預覽好了」粗體實心、「成品完成」一般字重實心、「成品要更新」
+   「未完成」只有外框沒底色 —— 同一欄長得像三種東西。現在：
+     · 一律 600 字重、同樣的內距與最小寬度（最長的「成品要更新」五個字放得下），文字置中
+     · 一律淡色底、沒有外框；顏色表示意思：藍＝製作中、綠＝完成、紅＝失敗、
+       橙＝等你做下一步（預覽好了的底色深一點）、灰＝排隊／取消／尚未開始
+   兩種 class 用同一組規則 —— 換頁看到的狀態長得一樣。 */
+.pill, .phase-chip {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 6.8em; padding: 1px 9px; border-radius: var(--r-pill); border: 0;   /* 6.8em：「成品要更新」五個字＋內距 */
+  font-size: 11px; font-weight: 600; line-height: 1.6; white-space: nowrap;
+  color: var(--muted); background: color-mix(in srgb, var(--muted) 14%, transparent);
+}
+.phase-chip { cursor: help; }
+.pill.running, .phase-chip.running { color: var(--hl-ink);
+  background: color-mix(in srgb, var(--hl) var(--hl-tint), transparent); }   /* 亮色黃底深字、暗色淡金 */
+.pill.done, .phase-chip.done { color: var(--ok-ink);
+  background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.pill.failed, .phase-chip.failed { color: var(--err-ink);
+  background: color-mix(in srgb, var(--err) 16%, transparent); }
+.pill.partial, .pill.awaiting_tap, .phase-chip.partial { color: var(--warn-ink);
+  background: color-mix(in srgb, var(--warn) 12%, transparent); }
+/* 預覽好了：等你確認後按「產生成品」—— 同樣是橙色，底色深一點 */
+.pill.preview, .phase-chip.preview { color: var(--warn-ink);
+  background: color-mix(in srgb, var(--warn) 24%, transparent); }
+
+/* 「進度」欄的兩段式（預覽 ✓／成品 —），見 queue.js 的 progressCell */
+.step { display: inline-block; margin-right: 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.step.ok { color: var(--ok); }
+.step.warn { color: var(--warn); }
+
+/* 表格內的小按鈕：一列最多六個操作，用標準尺寸會擠爆 */
+.btn.tiny { padding: 3px 8px; font-size: 12px; line-height: 1.5; }
+
+/* 硬碟儀表板的一列：名稱｜數字｜長條｜註解 */
+.disk-row { display: grid; grid-template-columns: 150px 78px minmax(60px, 1fr) auto;
+            gap: 10px; align-items: center; padding: 4px 0; font-size: 13px; }
+/* 子項目用淡墨色、不用 opacity（2026-10-16 audit：opacity .8 在亮色只剩 3.76:1） */
+.disk-row.sub { font-size: 12px; color: var(--muted); }
+.disk-row .dk { color: var(--muted); white-space: nowrap; }
+.disk-row .bar { min-width: 40px; }
+
+/* 日誌／清理對話框的內容區：可能很長，自己捲 */
+.log-body { max-height: 46vh; overflow-y: auto; margin-top: 8px;
+            border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px;
+            background: var(--panel-2); }
+.log-line { padding: 4px 0; border-bottom: 1px dashed var(--line);
+            display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: baseline; }
+.log-line > div { grid-column: 1 / -1; }
+.log-line.failed b { color: var(--err); }
+.log-line.skipped { opacity: .55; }
+/* 工作日誌最下面的總耗時（2026-10-11）：跟各階段分開，一眼看得到這首花了多久 */
+.log-line.total { border-bottom: 0; border-top: 2px solid var(--line); margin-top: 4px; padding-top: 8px; }
+.log-line.total > span > b { font-size: 15px; }
+.log-sep { margin: 10px 0 4px; font-size: 11px; font-weight: 600; color: var(--muted);
+           letter-spacing: .03em; }
+
+@media (max-width: 700px) {
+  /* 手機：儀表板一列塞不下四欄，改成兩行 */
+  .disk-row { grid-template-columns: 1fr auto; }
+  .disk-row .bar, .disk-row .hint { grid-column: 1 / -1; }
+  .qstat { flex-basis: 60px; padding: 8px 6px; }
+  .qstat b { font-size: 16px; }
+}
+
+/* 模型管理的一列：名稱｜授權與檔位｜大小｜操作 */
+/* min-width:0＋overflow-wrap（2026-10-16 audit）：yt-dlp 那列的 Windows 長路徑沒有斷點，
+   390 寬時把整個設定頁撐到 477px、可以左右滑 */
+.model-row > * { min-width: 0; overflow-wrap: anywhere; }
+.model-row { display: grid; gap: 10px; align-items: center; padding: 6px 0;
+             font-size: 13px; border-bottom: 1px dashed var(--line);
+             grid-template-columns: minmax(150px, 1.6fr) minmax(0, 2fr) 82px auto; }
+.model-row .mname { font-weight: 600; overflow-wrap: anywhere; }
+.model-row .msize { text-align: right; font-variant-numeric: tabular-nums;
+                    color: var(--muted); }
+.model-row .macts { white-space: nowrap; }
+/* 版本資訊：橫跨整列下方，跟下載進度同一個位置 */
+.model-row .mver { grid-column: 1 / -1; font-size: 11px; }
+/* 下載中：進度條橫跨整列下方 */
+.model-row .mprog { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+@media (max-width: 700px) {
+  .model-row { grid-template-columns: 1fr auto; }
+  .model-row .hint, .model-row .macts { grid-column: 1 / -1; }
+}
+/* 使用者從「＋ 新增模型」加進來的：名稱旁的小標籤 */
+.mbadge { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--r-pill);
+          font-size: 11px; font-weight: 500; line-height: 1.6; vertical-align: 1px;
+          color: var(--accent-ink); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* ── 新增模型對話框（2026-09-24）──────────────────────────────────── */
+.addm-dlg { width: min(760px, 94vw); max-width: none; }
+.addm-tabs { margin: 4px 0 12px; }
+.addm-tabs button { flex: 1 1 0; }
+.addm-tools { gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+.addm-tools input[type="search"] { flex: 1 1 220px; min-width: 0; }
+.addm-list { max-height: min(46vh, 440px); }
+/* 目錄的一列：名稱（含檔名）｜架構｜人聲／伴奏 SDR｜操作 */
+.cat-row { display: grid; align-items: center; gap: 4px 12px; padding: 6px 2px;
+           border-bottom: 1px dashed var(--line); font-size: 13px;
+           grid-template-columns: minmax(0, 1fr) 64px 118px 92px; }
+.cat-row .cname { min-width: 0; overflow-wrap: anywhere; }
+.cat-row .cname small { display: block; color: var(--muted); font-size: 11px; }
+.cat-row .csdr { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
+.cat-row .cact { text-align: right; }
+.addm-result { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--line);
+               border-radius: var(--r-md); font-size: 13px; line-height: 1.7; }
+.addm-result.ok { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.addm-result.bad { border-color: color-mix(in srgb, var(--err) 55%, transparent); }
+.addm-langs { gap: 6px 14px; flex-wrap: wrap; font-size: 13px; }
+.addm-langs label { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 560px) {
+  .cat-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .cat-row .carch, .cat-row .csdr { grid-column: 1; }
+  .cat-row .cact { grid-column: 2; grid-row: 1 / span 3; }
+}
+
+/* ── 預覽右下角的「開始製作」（§7.2）──────────────────────────────
+   ★推到最右邊、不要跟著音軌鈕擠在左側★ 它是這一頁的主要動作，
+   放在預覽下緣的右角最好按；`margin-left:auto` 讓它吃掉中間的空白。
+   視窗窄到單欄時 .row 會自己換行，那時它佔滿一整列（見下方 media）。 */
+.row > .btn.go { margin-left: auto; padding: 9px 22px; font-weight: 600; }
+/* ★2026-10-16 起「開始製作」自己一整排★（.go-wide；上面的 .go 留給其他頁沿用）
+   滿寬、字大一級、高 46px：一眼看得出這是這一頁的主要動作。
+   ★停用時不要變成一塊淡色★ 淡掉的實心色看起來像「載入中」—— 改成凹面底＋虛線框＋淡墨字，
+   明確是「還不能按」，原因就寫在正下方的 #startHint。 */
+button.btn.go-wide { display: block; width: 100%; margin-top: 12px; min-height: 46px;
+                     font-size: 16px; font-weight: 700; letter-spacing: .02em; }
+/* ★開始製作改回一般主按鈕的顏色★（2026-10-20 使用者要求「跟樣式設定頁的『產生成品』一樣，看起來才一致」）
+   2026-10-16 曾經依使用者要求改成重點色（黃），現在撤回：主要動作一律用 .btn.primary（亮色炭黑、暗色金色），
+   黃色只留給「選中／進行中／進度」。這一顆只保留自己的大小（上面那段），顏色不再另寫。 */
+button.btn.go-wide:disabled { opacity: 1; background: var(--panel-2); color: var(--muted);
+                              border: 1px dashed color-mix(in srgb, var(--fg) 25%, var(--line)); box-shadow: none; }
+/* 原因寫在按鈕正下方、置中。★不能用 .go-hint 選★ index.js 的 render 會把 #startHint 的 className
+   整個換成 'hint' 或 'hint err'（go-hint 就沒了），所以用相鄰選擇器 */
+.go-wide + .hint { text-align: center; margin-top: 6px; }
+/* ★兩顆資料夾鈕排在最右，「開始製作」被它們往左推★（2026-09-18）
+   主要動作仍在右下角好按的位置，而「做完之後想看檔案」是緊接著的下一步。
+   ★只放圖示、說明收進 title★ 兩顆都不是主要動作，維持一般樣式、不搶
+   primary 的藍；固定成正方形，免得 emoji 寬度不同讓兩顆一大一小。 */
+.row > .btn.go-folder {
+  padding: 0; width: 38px; height: 38px; font-size: 16px; line-height: 1;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.go-hint { text-align: right; margin-top: 6px; }
+
+@media (max-width: 900px) {
+  .row > .btn.go { margin-left: 0; width: 100%; padding: 11px; }
+  /* 單欄時兩顆圖示鈕並排收在同一列右側，不要各佔一整行 */
+  .row > .btn.go-folder { width: 38px; }
+  .go-hint { text-align: left; }
+}
+
+/* 字型可用性警告（2026-09-22）——「這支字型有幾個中文常用字畫不出來」。
+   ★用警示色而不是錯誤色★ 字型仍然選得到、出得了片，只是會缺字；
+   做日文歌、或歌詞剛好沒用到那些字時，它是完全可用的。
+   ★顏色走 --warn 而不是寫死★ 那個變數已經有亮／暗兩套值，
+   自己寫一組 hex 等於把主題色抄第二份，切暗色模式就會不一致。 */
+.font-warn { margin-top: 6px; padding: 8px 10px; border-radius: var(--r-md);
+             background: color-mix(in srgb, var(--warn) 12%, transparent);
+             border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent);
+             color: var(--warn); font-size: 12px; line-height: 1.6; }
+.font-warn b { font-weight: 700; }
+.font-warn .chars { font-size: 14px; letter-spacing: 1px; }
+/* toast 本來只有 err／ok 兩種，警告也該有自己的顏色 */
+.toast.warn { border-color: var(--warn); }
+
+/* 歌詞行的就地編輯框（2026-09-22）——雙擊某一行就會變成它。
+   ★寬度要撐滿★ 歌詞行常常很長，輸入框若只有原本 span 的寬度，
+   使用者改到一半就看不到後面的字。 */
+.tl-lines li .ln-edit { width: 100%; box-sizing: border-box; font: inherit;
+                        padding: 1px 4px; border: 1px solid var(--accent);
+                        border-radius: var(--r-xs); background: var(--panel);
+                        color: var(--fg); }
+.tl-lines li .ln-edit:focus { outline: none;
+                              box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* 資訊卡的拖曳層（2026-09-22）——與 .lyric-overlay 同一套：容器不收事件、
+   只有框本身收，這樣它與原片模糊框那層才能共存（見上面那段方框）。 */
+.stage .ic-overlay { position: absolute; inset: 0; z-index: 5;
+                     pointer-events: none; }
+.stage .ic-overlay.hidden { display: none; pointer-events: none; }
+.stage .ic-overlay .ic-row { pointer-events: auto; }
+
+/* 一個框 ＝ 資訊卡的一行。★用不同的顏色與歌詞橫帶區分★ 兩者的框長得
+   一樣的話，畫面上同時出現時分不出自己在拖哪一個。 */
+.ic-row { position: absolute; box-sizing: border-box; cursor: grab;
+          border: 1px dashed rgba(255, 255, 255, .85);
+          box-shadow: 0 0 0 1px rgba(0, 0, 0, .6);
+          background: rgba(255, 196, 88, .18); }
+.ic-row:active { cursor: grabbing; }
+.ic-row .tag { position: absolute; left: 0; top: -17px; padding: 0 5px;
+               font-size: 11px; line-height: 17px; color: #fff;
+               background: rgba(0, 0, 0, .72); pointer-events: none;
+               white-space: nowrap; }
+
+/* ── 🎹 打點模式（2026-10-02，§6.4.18）────────────────────────────────────
+   時間軸區的另一個模式：影片、行清單共用，只有這一區換成打點面板。
+   ★面板高度跟時間軸畫布差不多（176px）★ 切換模式時整頁版面不會跳。 */
+.tl-mode { display: inline-flex; flex: none; }
+.tl-mode .btn { border-radius: 0; }
+.tl-mode .btn:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.tl-mode .btn:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; margin-left: -1px; }
+.tl-mode .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg);
+                                      border-color: var(--accent); }
+/* 時間軸模式的工具：排版上維持是標題列的直接子項（原本就是一整排） */
+.tl-tools { display: contents; }
+/* 打點模式時工具整組隱藏，「復原」與 ⌨ 靠右 */
+#tlTools.hidden ~ #undoBtn { margin-left: auto; }
+
+.tap-panel { display: flex; flex-direction: column; gap: 8px; min-height: 176px;
+             padding: 10px 14px 10px; border-top: 1px solid var(--line);
+             background: var(--panel-2); }
+
+/* ── 舞台：固定深色，不跟亮暗主題走（2026-10-02 使用者要求更有質感）──────────
+   ★2026-10-20 換成全站的品牌色（使用者看過三種示意圖選 A）★ 仍是固定深色的 KTV 螢幕，但底改成
+   午夜藍、發光改成香檳金（原本青／靛藍全站沒有別處用）；敲擊打點鍵改成一般主按鈕。
+   ★顏色寫死是刻意的★ 這是「卡拉OK 螢幕」的視覺，打過的字要像字幕一樣亮起來；
+   跟著主題變的話，亮色主題下發光效果會整個看不見。 */
+.tap-stage { --tap-gold: #d9b45a; --tap-gold-soft: #ecd393; --tap-ink: #e2e8f0;
+             position: relative; display: flex; flex-direction: column; gap: 8px;
+             padding: 10px 16px 12px; border-radius: 14px; overflow: hidden;
+             color: var(--tap-ink);
+             background:
+               radial-gradient(120% 140% at 12% 0%, rgba(217, 180, 90, .14) 0%, transparent 55%),
+               radial-gradient(120% 160% at 100% 100%, rgba(236, 211, 147, .16) 0%, transparent 60%),
+               linear-gradient(160deg, #0a0f1c, #10172a 55%, #172036);
+             border: 1px solid rgba(148, 163, 184, .16);
+             box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 6px 18px rgba(2, 6, 23, .25); }
+/* 每打一下整個舞台閃一下邊框：眼睛餘光就知道「有記到」 */
+.tap-stage.flash { animation: tapFlash .38s ease-out; }
+@keyframes tapFlash {
+  0%   { box-shadow: inset 0 0 0 2px rgba(217, 180, 90, .85), 0 0 26px rgba(217, 180, 90, .45); }
+  100% { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 6px 18px rgba(2, 6, 23, .25); }
+}
+
+.tap-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.tap-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px;
+            border-radius: var(--r-pill); background: rgba(255, 255, 255, .07);
+            border: 1px solid rgba(255, 255, 255, .08); color: #cbd5e1; white-space: nowrap; }
+.tap-chip.strong { background: rgba(217, 180, 90, .14); border-color: rgba(217, 180, 90, .35);
+                   color: #ecd393; font-weight: 700; }
+.tap-chip.wait { background: rgba(251, 191, 36, .14); border-color: rgba(251, 191, 36, .4);
+                 color: #fcd34d; font-weight: 700; }
+/* 全部打完了：從「等待」的黃色換成「可以往下走」的綠色（2026-10-06） */
+.tap-chip.wait.ready { background: rgba(16, 185, 129, .18); border-color: rgba(16, 185, 129, .5);
+                       color: #6ee7b7; }
+.tap-chip.singer.M  { color: #93c5fd; border-color: rgba(147, 197, 253, .45); }
+.tap-chip.singer.F  { color: #f9a8d4; border-color: rgba(249, 168, 212, .45); }
+.tap-chip.singer.MF { color: #c4b5fd; border-color: rgba(196, 181, 253, .45); }
+.tap-count { color: #94a3b8; white-space: nowrap; }
+.tap-cal { padding: 2px 9px; border-radius: var(--r-pill); white-space: nowrap; font-size: 12px;
+           color: #86efac; background: rgba(34, 197, 94, .1); border: 1px solid rgba(34, 197, 94, .3); }
+.tap-cal.warn { color: #fcd34d; background: rgba(251, 191, 36, .1); border-color: rgba(251, 191, 36, .35); }
+
+/* 目前這一句：大字。逐字模式一個字一格 */
+.tap-words { display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+             gap: 8px; min-height: 62px; padding: 2px 0; }
+.tap-char { position: relative; min-width: 1.55em; padding: 3px 9px; text-align: center;
+            font-size: clamp(24px, 2.3vw, 34px); font-weight: 700; line-height: 1.25;
+            border-radius: var(--radius); border: 1px solid transparent; cursor: pointer; user-select: none;
+            /* .34 → .45（2026-10-17 colorize）：還沒打的字是使用者要跟著讀的主要內容，
+               原本在舞台底上只有 2.7:1，連大字的 3:1 都不到；.45 約 3.6:1。已打的字靠發光與底色區分 */
+            color: rgba(226, 232, 240, .45);
+            transition: color .15s, background .15s, border-color .15s, transform .15s; }
+/* ★hover 只給真的有滑鼠的裝置★（2026-10-18，emil-design-eng 審查）
+   觸控螢幕點一下會留下黏住的 :hover，點過的字會一直停在「滑過」的顏色 */
+@media (hover: hover) and (pointer: fine) {
+  .tap-char:hover { color: rgba(226, 232, 240, .7); border-color: rgba(148, 163, 184, .25); }
+}
+/* 打過的字：亮起來（青色漸層底＋發光） */
+.tap-char.done { color: #fff8e6;
+                 background: linear-gradient(180deg, rgba(217, 180, 90, .30), rgba(180, 140, 60, .22));
+                 border-color: rgba(217, 180, 90, .65);
+                 text-shadow: 0 0 12px rgba(217, 180, 90, .85);
+                 box-shadow: 0 0 14px rgba(217, 180, 90, .22); }
+/* 下一個要打的字：白字＋呼吸的光圈 */
+.tap-char.cur { color: #fff; border: 2px solid var(--tap-gold);
+                background: rgba(217, 180, 90, .08);
+                animation: tapPulse 1.3s ease-in-out infinite; }
+@keyframes tapPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(217, 180, 90, .45), 0 0 16px rgba(217, 180, 90, .25); }
+  50%      { box-shadow: 0 0 0 6px rgba(217, 180, 90, 0), 0 0 22px rgba(217, 180, 90, .45); }
+}
+/* 句末字按住中：整格流動的漸層，提醒「唱完再放」 */
+.tap-char.holding { color: #fff; border-color: transparent;
+                    background: linear-gradient(90deg, #b8913c, #ecd393, #b8913c);
+                    background-size: 200% 100%; animation: tapHold 1s linear infinite;
+                    box-shadow: 0 0 24px rgba(217, 180, 90, .6); }
+@keyframes tapHold { from { background-position: 0 0 } to { background-position: -200% 0 } }
+/* 剛打下去的那一格彈一下 */
+.tap-char.pop, .tap-line.pop { animation: tapPop .28s ease-out; }
+@keyframes tapPop { 0% { transform: scale(1.22) } 100% { transform: scale(1) } }
+
+/* 逐句：整句大字。打過點的整句亮起來，旁邊一顆時間膠囊 */
+.tap-line { font-size: clamp(24px, 2.3vw, 34px); font-weight: 700; line-height: 1.3;
+            letter-spacing: .06em; color: rgba(255, 255, 255, .92); text-align: center; }
+.tap-line.tapped { background: linear-gradient(90deg, #ecd393, #f5e3b3);
+                   -webkit-background-clip: text; background-clip: text; color: transparent;
+                   filter: drop-shadow(0 0 10px rgba(217, 180, 90, .45)); }
+.tap-time { padding: 2px 10px; border-radius: var(--r-pill); font-size: 13px; font-weight: 600;
+            font-variant-numeric: tabular-nums; color: #ecd393;
+            background: rgba(217, 180, 90, .12); border: 1px solid rgba(217, 180, 90, .35); }
+.tap-time.empty { color: #94a3b8; background: rgba(255, 255, 255, .05);
+                  border-color: rgba(255, 255, 255, .1); }
+.tap-done { font-size: 17px; font-weight: 700; color: #86efac; text-align: center; }
+/* 以前打過、這次還沒重打的字（逐字模式回頭修某一句時） */
+.tap-char.had { color: rgba(236, 211, 147, .55); }
+/* 逐句模式：上一句（剛打的，小字帶時間）在上、這一句（大字）在下 */
+.tap-words.line-mode { flex-direction: column; flex-wrap: nowrap; gap: 4px; }
+.tap-prev { display: flex; align-items: center; gap: 8px; max-width: 100%;
+            font-size: 14px; color: #ecd393; opacity: .8; white-space: nowrap; }
+.tap-prev > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.tap-prev .tap-time { font-size: 12px; padding: 0 8px; }
+.tap-cur-line { display: flex; align-items: center; justify-content: center; gap: 12px;
+                flex-wrap: wrap; }
+
+.tap-sub { display: flex; align-items: center; justify-content: center; gap: 10px;
+           min-height: 1.3em; font-size: 13px; }
+.tap-next { color: rgba(203, 213, 225, .55); white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; max-width: 100%; }
+.tap-next b { color: rgba(203, 213, 225, .8); font-weight: 600; margin-right: 6px; }
+.tap-hold { color: #f5e3b3; font-weight: 700; animation: tapBlink 1s ease-in-out infinite; }
+@keyframes tapBlink { 50% { opacity: .45 } }
+/* 這一句打到哪裡（逐句模式：整首打到哪裡） */
+.tap-progress { height: 3px; border-radius: var(--r-xs); background: rgba(255, 255, 255, .08); overflow: hidden; }
+.tap-progress i { display: block; height: 100%; width: 0;
+                  background: linear-gradient(90deg, var(--tap-gold), var(--tap-gold-soft));
+                  box-shadow: 0 0 8px rgba(217, 180, 90, .6); transition: width .2s ease-out; }
+
+/* ── 控制列 ── */
+.tap-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tap-ctrl .btn { padding: 5px 11px; display: inline-flex; align-items: center; gap: 6px; }
+.tap-ctrl kbd:empty { display: none; }
+.tap-ctrl kbd { display: inline-block; padding: 0 6px; border-radius: var(--r-sm);
+                font: 600 11px/18px ui-monospace, Consolas, monospace;
+                color: var(--muted); background: var(--panel-2);
+                border: 1px solid var(--line); border-bottom-width: 2px; }
+.tap-ctrl .tap-hit { font-size: 15px; font-weight: 700; padding: 7px 18px; touch-action: none;
+                     /* ★改成一般主按鈕的顏色★（2026-10-20 使用者選方案 A）原本是自己一套藍色漸層，
+                        跟全站「主要動作＝炭黑（暗色＝金）」不一致。顏色全部來自 .btn.primary 用的變數 */
+                     color: var(--accent-fg); border: 1px solid var(--accent);
+                     background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff), var(--accent));
+                     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); }
+.tap-ctrl .tap-hit:hover { filter: brightness(1.08); }
+.tap-ctrl .tap-hit:active { transform: translateY(1px); box-shadow: none; }
+.tap-ctrl .tap-hit kbd { color: inherit; background: rgba(255, 255, 255, .16);
+                         border-color: rgba(255, 255, 255, .3); }
+.tap-head .spacer, .tap-ctrl .spacer { flex: 1; }
+/* 設定列：比動作列安靜一點（小一號、靠左），一眼分得出「要按的」與「要調的」 */
+.tap-settings { font-size: 13px; }
+.tap-settings .tap-seg button { padding: 3px 10px; }
+.tap-field { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.tap-field select, .tap-field input { width: auto; padding: 3px 6px; }
+.tap-field input { width: 4.6em; }
+/* 打點的播放速度（2026-10-05 使用者要求比照 YouTube）：− 滑軌 ＋ 目前速度 常用值。
+   ±鍵做成圓形、跟 YouTube 一樣；數字用等寬數字，0.70× → 0.75× 時寬度才不會跳。
+   ★寬度不夠時整組換行★ 窄螢幕上常用值會掉到下一列，不會擠壞滑軌。 */
+.tap-rate { gap: 6px; flex-wrap: wrap; }
+.tap-rate .rate-step { width: 26px; height: 26px; padding: 0; justify-content: center;
+                       border-radius: 50%; font-size: 15px; line-height: 1; }
+.tap-rate .rate-step:disabled { opacity: .35; cursor: default; }
+.tap-rate input[type="range"] { width: 150px; padding: 0; }
+.tap-rate .rate-val { min-width: 3.4em; font-variant-numeric: tabular-nums;
+                      font-weight: 700; color: var(--fg); }
+/* ★常用值按鈕依文字寬度★ 共用的 .seg button 是「平分寬度、至少 92px」（給製作頁那種
+   大選項用的），套在這 6 顆小按鈕上，電腦版每顆被拉到 110px、手機上整排 551px */
+.tap-rate .rate-presets button { flex: none; min-width: 0; padding: 3px 9px; }
+/* ★窄螢幕：常用值那一排要能折行★（2026-10-05 實測）分段按鈕本來是 nowrap，
+   6 顆在手機上有 551px，把整個頁面撐出橫向捲軸（390px 的螢幕變 601px）。
+   折行之後連在一起的分段樣式會斷掉，所以改成各自獨立的圓角小按鈕。 */
+@media (max-width: 640px) {
+  .tap-rate input[type="range"] { width: 110px; }
+  .tap-rate .rate-presets { flex-wrap: wrap; gap: 4px; min-width: 0; }
+  .tap-rate .rate-presets button,
+  .tap-rate .rate-presets button:first-child,
+  .tap-rate .rate-presets button:last-child { border-radius: var(--r-sm); margin-left: 0; }
+}
+/* ── 預覽播放速度的彈出面板（2026-10-08，web/ratectl.js）────────────────────
+   控制列上只有一顆按鈕，按了才彈出面板 —— 照 YouTube 的做法。
+   ★按鈕寬度固定★ 字幕時間軸頁的影片大小由剩下的空間決定，按鈕跟著數字
+   變寬變窄的話，整排會被推動、甚至折行把影片擠小。
+   ★面板是 position: fixed、掛在 body 底下★ 不佔任何版面，也不會被卡片的
+   overflow 切掉。 */
+.rate-ctl { display: inline-flex; }
+.rate-btn { min-width: 4.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.rate-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent-ink); }
+/* ★外觀照 YouTube：深色半透明★（2026-10-08 使用者要求；10-09 再調透明：不透明度 .82→.6、模糊 10→4px）
+   蓋在影片上時看得到底下的畫面；
+   亮色／暗色主題都用同一組深色 —— YouTube 也是不管網站主題都長這樣，而且面板本來就蓋在影片上。 */
+.rate-pop { position: fixed; z-index: 1200; width: 272px; padding: 0 14px 14px;
+            background: rgba(28, 28, 28, .6); color: #fff;
+            -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+            border: 0; border-radius: 12px; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
+.rate-pop-head { margin: 0 -14px 10px; padding: 11px 16px; font-size: 13px; font-weight: 700;
+                 border-bottom: 1px solid rgba(255, 255, 255, .18); }
+.rate-pop-val { display: block; text-align: center; font-size: 20px; font-weight: 700;
+                margin: 2px 0 10px; font-variant-numeric: tabular-nums; }
+.rate-pop-row { display: flex; align-items: center; gap: 10px; }
+/* 滑軌：白色拇指、白色已走過的那段（accent-color 讓原生滑軌換色，不必重畫） */
+.rate-pop-row input[type="range"] { flex: 1; min-width: 0; padding: 0; accent-color: #fff; }
+.rate-pop .rate-step { width: 32px; height: 32px; padding: 0; flex: none; text-align: center;
+                       border: 0; border-radius: 50%; font-size: 17px; line-height: 1;
+                       background: rgba(255, 255, 255, .16); color: #fff; }
+.rate-pop .rate-step:hover:not(:disabled) { background: rgba(255, 255, 255, .26); }
+.rate-pop .rate-step:disabled { opacity: .35; cursor: default; }
+.rate-pop-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.rate-pop-presets button { flex: 1 0 auto; min-width: 0; padding: 6px 8px; font-size: 13px; font-weight: 600;
+                           border: 0; border-radius: var(--r-pill); cursor: pointer;
+                           background: rgba(255, 255, 255, .16); color: #fff;
+                           font-variant-numeric: tabular-nums; }
+.rate-pop-presets button:hover { background: rgba(255, 255, 255, .26); }
+/* 目前的速度：白底黑字（YouTube 只靠上方的數字表示，這裡多一個一眼看得到的記號） */
+.rate-pop-presets button[aria-pressed="true"] { background: #fff; color: #111; }
+/* 等待打點時的主要動作：完成打點（綠） */
+.tap-ctrl .tap-finish.go { color: #fff; border: 0;
+                           /* ★壓暗★（2026-10-17 colorize）原本 #10b981→#059669 白字只有 2.5–3.8:1；
+                              改 #047857→#065f46（5.5–7.5:1），還是同一個綠 */
+                           background: linear-gradient(135deg, #047857, #065f46);
+                           box-shadow: 0 4px 14px rgba(5, 150, 105, .35); font-weight: 700; }
+.tap-seg { flex-wrap: nowrap; gap: 0; }
+.tap-seg button { padding: 4px 10px; border-radius: 0; }
+.tap-seg button:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
+.tap-seg button:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; margin-left: -1px; }
+.tap-cal-status { min-height: 1.4em; font-weight: 600; }
+/* 打點全部打完：「完成打點」持續發亮；按了「產生成品」時閃幾下指出它（2026-10-06）。
+   ★flash 要排在 attn 後面、權重相同★ 兩個 class 同時在時才會是閃的那個贏 */
+.tap-ctrl .tap-finish.go.attn { animation: tapFinishAttn 1.6s ease-in-out infinite; }
+.tap-ctrl .tap-finish.go.flash { animation: tapFinishFlash .45s ease-in-out 4; }
+@keyframes tapFinishAttn {
+  50% { box-shadow: 0 0 0 6px rgba(16, 185, 129, .28), 0 4px 18px rgba(5, 150, 105, .55); }
+}
+@keyframes tapFinishFlash {
+  50% { transform: scale(1.08); box-shadow: 0 0 0 8px rgba(16, 185, 129, .35); }
+}
+/* 等待打點時的「產生成品」：看起來是灰的、但按得下去（按了會說明下一步） */
+.btn.soft-disabled { opacity: .55; cursor: help; }
+@media (prefers-reduced-motion: reduce) {
+  .tap-stage.flash, .tap-char.cur, .tap-char.holding, .tap-char.pop, .tap-line.pop,
+  .tap-hold, .tap-ctrl .tap-finish.go.attn, .tap-ctrl .tap-finish.go.flash { animation: none; }
+}
+/* 行清單：🎹＝有逐句打點、「未打點」＝還沒有時間 */
+.ln-tap { margin-left: 4px; font-size: 11px; }
+.ln-untimed { color: var(--warn); }
+
+/* ── 伺服器重開前沒做完的歌（2026-10-11，common.js 的 initRestoreBanner）── */
+.restore-banner {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  /* 與 .layout 的左右內距（20px）對齊 */
+  box-sizing: border-box; width: calc(100% - 40px);
+  max-width: calc(var(--page-max) - 40px); margin: 12px auto 0; padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel));
+  border-radius: var(--radius); font-size: 14px;
+}
+.restore-banner .spacer { flex: 1 1 auto; }
+@media (max-width: 640px) {
+  .restore-banner { margin-top: 10px; }
+  .restore-banner .spacer { display: none; }
+}
+
+/* ── 批次佇列「品質」欄（2026-10-11，queue.js 的 qualityCell）── */
+.q-ok { color: var(--ok); font-weight: 600; }
+/* ★不用警告色★（2026-10-17 再評估）一整欄橘紅色的「待確認 40～120 處」讓人以為全部做壞了；
+   這些多半是對的（見表格上方那句）。用墨色＋連結底線提示「點得進去」，不用顏色喊警報。 */
+.q-warn { color: var(--fg); font-weight: 600; white-space: nowrap; text-decoration: underline;
+          text-decoration-color: color-mix(in srgb, var(--fg) 30%, transparent); text-underline-offset: 3px; }
+.q-warn:hover { text-decoration-color: currentColor; }
+
+/* ── 製作頁：用不到的「背景」／「原片字幕」收成一行（2026-10-12，index.js 的 renderSourceCards）──
+   ★收起來不是藏起來★ 標題與編號照留、寫明為什麼用不到，「仍要設定」可以攤開 */
+.card.na > .body { display: none; }
+.card > .na-note { display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+                   flex-wrap: wrap; }
+.card > .na-note .hint { flex: 1; min-width: 12em; margin: 0; }
+.card.na > h2 { opacity: .75; }
+
+/* ── 樣式設定頁：區塊目錄與分組小標（2026-10-12，editor-secnav.js）──
+   目錄釘在頁首（約 60px 高）下面；捲到某一區時，那一區的標題要停在目錄列下方，
+   所以 scroll-margin-top 要讓出「頁首＋目錄列」的高度 */
+.sec-nav { position: sticky; top: 60px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px;
+           padding: 8px 0; margin: -4px 0 2px; background: var(--panel);
+           border-bottom: 1px solid var(--line); }
+.sec-chip { font-size: 12px; padding: 3px 10px; border-radius: var(--r-pill); cursor: pointer;
+            border: 1px solid var(--line); background: var(--panel-2); color: var(--fg); }
+.sec-chip:hover { border-color: var(--accent); }
+.sec-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.sec-h { margin: 10px 0 0; font-size: 13px; font-weight: 700; color: var(--muted);
+         letter-spacing: .05em; scroll-margin-top: 140px; }
+details[data-sec] { scroll-margin-top: 140px; }
+/* ── 樣式設定頁的收合區塊標題：整條摺疊列（2026-10-20 使用者看過三種示意圖選 B）──
+   原本是 .hint 小字灰色，跟上面的說明文字長得一樣，看不出是能點開的區塊。
+   改成跟製作頁「進階設定」同一套：一整條淺底列、收起時虛線框、滑過或打開變實線，
+   右邊寫「展開 ▾／收合 ▴」。標題粗體、說明淡墨小字；窄的時候說明自己換行。
+   ★只在左欄表單裡★ 預覽與工具列的高度不受影響（影片大小不變）。 */
+details[data-sec] { margin-top: 10px; }
+.sec-fold { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; list-style: none; cursor: pointer;
+            padding: 10px 12px; border: 1px dashed color-mix(in srgb, var(--fg) 22%, var(--line));
+            border-radius: var(--radius); background: var(--panel-2); color: var(--fg); font-size: 14px; }
+.sec-fold::-webkit-details-marker { display: none; }
+.sec-fold:hover { border-style: solid; border-color: var(--accent); }
+details[open] > .sec-fold { border-style: solid; margin-bottom: 10px; }
+.sec-fold > b { font-weight: 700; }
+.sec-fold .sf-note { font-size: 12px; color: var(--muted); }
+.sec-fold::after { content: "展開 ▾"; margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent-ink); }
+details[open] > .sec-fold::after { content: "收合 ▴"; }
+/* 「只套用這首歌」的框：跟上面會寫進主題的設定分得開 */
+.song-only { display: grid; gap: 10px; margin-top: 14px; padding: 12px 14px; border-radius: var(--radius);
+             background: color-mix(in srgb, var(--accent) 6%, var(--panel));
+             border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.song-only > .sec-h { margin-top: 0; color: var(--accent-ink); }
+
+/* ── 字幕時間軸頁工具列的分組（2026-10-12）──
+   每組一個淡框、左邊一個小標；★不加列★（這一列的高度就是影片的大小，見 .tl-head） */
+.tl-grp { display: inline-flex; align-items: center; gap: 4px; flex: none;
+          padding: 0 6px 0 6px; border-radius: var(--r-md);
+          /* 框用 inset 陰影畫，不用 border：border 會讓每一排高 2px，影片就跟著縮 */
+          box-shadow: inset 0 0 0 1px var(--line); }
+.tl-grp .grp-cap { font-size: 11px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+.tl-grp label.hint { display: inline-flex; align-items: center; }
+/* 手機寬度（2026-10-16 audit）：「整批平移」這組 382px 寬、flex: none 不肯縮，
+   390px 的視窗被撐成 417px、整頁可以左右滑。窄於 1100px 時這一頁本來就是上下捲動的版面
+   （不是一屏工作台），組內折行不影響影片大小。 */
+@media (max-width: 560px) {
+  .tl-grp { flex: 1 1 auto; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
+}
+
+/* ── 字幕時間軸頁：每一行的「標為看過」（2026-10-12，2026-10-17 前叫「✓ 看過了」；editor-lines.js 的 appendReviewMark）── */
+/* ★平時淡淡的，滑過或選到那一行才變綠★ 信心度低的行很多（〈夜曲〉32 行裡 31 行），
+   每行都掛一顆綠色按鈕會把歌詞淹掉 */
+/* 至少 24px 高（2026-10-16 audit／harden）：原本 0 7px 只有 17px，每一行都要點一下，太小。
+   在歌詞清單裡（自己會捲動），列高多幾 px 不影響預覽影片大小 */
+/* 「待聽 N 字」：講狀態（橘字、不是按鈕）；「標為看過」：講動作（淡框、沒有勾）；「✓ 已看過」：綠色實底 ——
+   三種長得不一樣（2026-10-17 再評估：原本按鈕寫「✓ 看過了」，跟已看過的狀態幾乎一樣） */
+/* ★「待聽 N 字」改成淡墨字＋一個小橘點★（2026-10-23 critique P1）原本整串橘字，幾乎每一行都有，
+   一整欄橘色看起來像這首做壞了、也讓警告失去作用。橘色只留在那個點，數字照樣看得到 */
+.ln-pending { margin-left: 8px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ln-pending::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px;
+                      border-radius: 50%; background: var(--warn); vertical-align: 1px; }
+.ln-review { margin-left: 6px; font-size: 11px; line-height: 1.4; padding: 2px 9px; min-height: 24px; cursor: pointer;
+             border-radius: var(--r-pill); border: 1px solid var(--line);
+             background: transparent; color: var(--muted); }
+#lineList li:hover .ln-review, #lineList li.active .ln-review, #lineList li.sel .ln-review {
+  color: var(--ok); border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.ln-review:hover { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+/* S6 警告的一鍵修好（2026-10-21）：「移到 0:29.5」「這行沒唱？刪掉」—— 是要處理的動作，用橘色框，
+   跟淡框的「標為看過」分得開；一樣至少 24px 高 */
+.ln-fix { margin-left: 6px; font-size: 11px; line-height: 1.4; padding: 2px 9px; min-height: 24px; cursor: pointer;
+          border-radius: var(--r-pill); border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line));
+          background: color-mix(in srgb, var(--warn) 10%, transparent); color: var(--warn-ink); font-weight: 600; }
+.ln-fix:hover { background: color-mix(in srgb, var(--warn) 20%, transparent); }
+.ln-reviewed { margin-left: 8px; font-size: 11px; font-weight: 600; color: var(--ok-ink); white-space: nowrap;
+               padding: 1px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+
+/* ── 歌曲工作台：頁首的換歌選單＋兩頁切換（2026-10-12，editor-songbar.js）──
+   ★不加高★ 字幕時間軸頁的影片大小由剩下的高度決定，這一列的高度要與改版前一樣（一顆 .btn） */
+.song-switch-wrap { position: relative; }
+/* 高度要壓在改版前那顆連結按鈕的 23px（實測：padding 4px 時整列 41px、影片寬 588→570） */
+.song-switch { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; cursor: pointer;
+               border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); color: var(--fg);
+               font: inherit; line-height: 21px; max-width: min(46vw, 520px); }  /* font 簡寫會重設行高，行高要寫在它後面 */
+.song-switch:hover, .song-switch[aria-expanded="true"] { border-color: var(--accent); }
+.song-switch b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-switch .hint { white-space: nowrap; }
+.song-switch .caret { color: var(--muted); font-size: 12px; }
+.song-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(560px, 92vw);
+             max-height: min(60vh, 460px); overflow-y: auto; padding: 6px;
+             background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+             box-shadow: var(--shadow-pop); }
+.sm-search { width: 100%; margin-bottom: 6px; }
+.sm-list { display: grid; gap: 2px; }
+/* 一首歌一列：歌名（可截斷）｜狀態｜待確認｜更新時間 —— 選單與選歌清單共用 */
+.sm-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 10px; align-items: center;
+           width: 100%; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: transparent;
+           color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.sm-item:hover, .sm-item:focus-visible { background: var(--panel-2); outline: none; }
+.sm-item.cur { background: color-mix(in srgb, var(--accent) 10%, transparent); font-weight: 600; }
+.sm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-q { font-size: 12px; white-space: nowrap; }
+.sm-q.warn { color: var(--fg); }   /* 不用警告色（2026-10-23 critique P1：數字講的是要聽幾行，不是錯誤） */
+.sm-q.ok { color: var(--ok); }
+.sm-when { font-size: 11px; white-space: nowrap; }
+#pickList .sm-list { gap: 4px; }
+#pickList .sm-item { background: var(--panel-2); }
+#pickList .sm-item:hover { background: color-mix(in srgb, var(--accent) 10%, var(--panel-2)); }
+@media (max-width: 600px) { .sm-when { display: none; } }
+/* 「🎨 樣式設定｜⏱ 字幕時間軸」：目前這一頁是實心 */
+.page-seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; flex: none; }
+.page-seg a { padding: 0 12px; line-height: 21px; font-size: 13px; color: var(--fg); text-decoration: none; white-space: nowrap; }
+.page-seg a + a { border-left: 1px solid var(--line); }
+.page-seg a:hover { background: var(--panel-2); }
+.page-seg a[aria-current="page"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+
+/* ╔══════════════════════════════════════════════════════════════════════╗
+   ║ 動畫（2026-10-17，impeccable animate；變數見 :root 的 --ease-out／--dur-*）║
+   ║                                                                      ║
+   ║ ★只交代「發生了什麼、現在在哪」★ 工具型介面：沒有進場編排、沒有捲動浮現、 ║
+   ║   沒有彈跳。唯一的焦點時刻是「亮燈」（一首歌做完）。                       ║
+   ║ ★字幕時間軸頁／樣式設定頁的預覽舞台與工具列不加動畫★                      ║
+   ║   不影響 JASSUB 渲染、不改任何東西的高度（預覽影片不能變小）。              ║
+   ║ ★每一項都有「減少動態效果」的版本★ 見本段最後的 prefers-reduced-motion：   ║
+   ║   拿掉位移與縮放，保留顏色與淡入淡出（回饋還是要看得到）。                  ║
+   ╚══════════════════════════════════════════════════════════════════════╝ */
+
+/* ── A1｜按到了：顏色、邊框過渡＋按下時微縮 ──
+   ★只過渡顏色類屬性★ 不過渡尺寸、內距（不會推動版面）。漸層底（主按鈕）本來就無法過渡，
+   它的 hover 是 filter 亮度，所以把 filter 也列進來。
+   按下縮到 98%：transform 不影響版面，工具列高度不變。 */
+button.btn, a.btn, .seg button, .topbar nav a, .page-seg a, .sec-chip,
+.picked .item > button, .adv-summary, .bg-summary, .bg-card, .pal-chip,
+.themes .theme-ren, .themes .theme-del, .ctx button, .ln-review, .ln-fix {
+  transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+              filter var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+input, select, textarea {
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+button.btn:active:not(:disabled), a.btn:active, .seg button:active { transform: scale(.98); }
+/* 停用與「講得出原因的停用」不縮 —— 縮了會像真的按下去了 */
+button.btn.soft-disabled:active { transform: none; }
+
+/* ── A2｜完成動作輕閃（common.js 的 flashDone）──
+   「標為看過」「🧹 清符號」這種按了之後畫面只有細微變化的動作：被改到的那個東西閃一圈綠光，
+   眼睛餘光就知道「做完了、改的是這裡」。光圈有往下的位移與模糊，不是平貼的色框。 */
+.did { animation: didFlash 520ms var(--ease-out); }
+@keyframes didFlash {
+  0%   { box-shadow: 0 2px 0 0 color-mix(in srgb, var(--ok) 0%, transparent);
+         background-color: color-mix(in srgb, var(--ok) 22%, transparent); }
+  30%  { box-shadow: 0 2px 10px 1px color-mix(in srgb, var(--ok) 45%, transparent); }
+  100% { box-shadow: 0 2px 10px 1px transparent; }
+}
+
+/* ── B3｜收合區塊平滑展開（全站的 <details>）──
+   ★只在支援 interpolate-size 的瀏覽器啟用★（Chrome／Edge 131+）；其他瀏覽器照舊瞬間開合，不會壞。
+   ★overflow 用 clip＋clip-margin★ 展開中要裁掉還沒露出的內容，但內容裡按鈕、輸入框的焦點外框
+   （outline-offset 2px）貼著邊緣時不能被切掉，所以裁切範圍往外留 6px。
+   收起比展開快。 */
+@supports (interpolate-size: allow-keywords) {
+  :root { interpolate-size: allow-keywords; }
+  details::details-content {
+    height: 0; overflow: clip; overflow-clip-margin: 6px;
+    transition: height 160ms var(--ease-out), content-visibility 160ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+    transition: height 280ms var(--ease-out), content-visibility 280ms allow-discrete;
+  }
+}
+/* 批次每首的「📝 貼歌詞」框：不是 <details>，是重畫清單時插進來的。
+   ★只有剛按開的那一次加 .enter★（index.js 的 lyrJustOpened）—— 清單每次重畫都會重新插入，
+   如果直接用 @starting-style，打一個字、換一首歌都會重播一次。 */
+.pl-lyr.enter { animation: plIn var(--dur-base) var(--ease-out); }
+@keyframes plIn { from { opacity: 0; transform: translateY(-4px); } }
+
+/* ── B4｜對話框：淡入＋微放大，背景淡入；關閉更快 ──
+   純 CSS：@starting-style 給「剛打開那一格」的起點，display／overlay 用 allow-discrete
+   讓關閉時先播完再消失。不支援的瀏覽器照舊瞬間開關。
+   ★不改尺寸★ 只有 transform／opacity —— 對話框打開後馬上量自己大小的程式（delete-dialog）不受影響。 */
+.dlg {
+  transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out),
+              overlay var(--dur-base) allow-discrete, display var(--dur-base) allow-discrete;
+}
+.dlg:not([open]) {
+  opacity: 0; transform: translateY(6px) scale(.98);
+  transition-duration: 140ms;
+}
+@starting-style {
+  .dlg[open] { opacity: 0; transform: translateY(8px) scale(.98); }
+}
+.dlg::backdrop {
+  transition: background-color var(--dur-base) var(--ease-out),
+              overlay var(--dur-base) allow-discrete, display var(--dur-base) allow-discrete;
+}
+.dlg:not([open])::backdrop { background-color: transparent; transition-duration: 140ms; }
+@starting-style {
+  .dlg[open]::backdrop { background-color: transparent; }
+}
+
+/* ── B5｜Toast 退場（common.js 的 toast）── 進場沿用上面的 slidein */
+.toast.out { animation: toastOut 160ms var(--ease-out) forwards; }
+@keyframes toastOut { to { opacity: 0; transform: translateY(6px); } }
+
+/* ── B6／B7｜狀態徽章換狀態（common.js 的 chipMotion）──
+   徽章是每次更新整張表重畫出來的（innerHTML），CSS transition 永遠不會觸發 ——
+   所以由 JS 記住每首上一次的狀態，★真的變了★才加 class，並用負的 animation-delay
+   讓動畫在重畫之後接著播，不會每次重畫從頭再來。
+     .chg   一般的換狀態（排隊→製作中、製作中→失敗…）：底色從淡淡浮出
+     .lamp  ★焦點時刻★ 換成「預覽好了」或「成品完成」：亮一次燈 ——
+            光圈往外擴散後淡掉、字先亮一下再回來。只亮一次，不重複。
+            暗色主題的光圈混一點香檳金（--lamp-gold），跟控台上那幾顆會亮的燈呼應 */
+.pill.chg, .phase-chip.chg { animation: chipIn var(--dur-base) var(--ease-out) both; }
+@keyframes chipIn { from { opacity: .3; } }
+.pill.lamp, .phase-chip.lamp { --lamp: var(--ok); animation: chipLamp var(--dur-lamp) var(--ease-out) both; }
+.pill.preview.lamp, .phase-chip.preview.lamp { --lamp: var(--warn); }
+@keyframes chipLamp {
+  0%   { filter: brightness(1.25) saturate(1.2);
+         box-shadow: 0 1px 2px 0 color-mix(in srgb, color-mix(in srgb, var(--hl) var(--lamp-gold), var(--lamp)) 70%, transparent); }
+  45%  { filter: none;
+         box-shadow: 0 2px 14px 4px color-mix(in srgb, color-mix(in srgb, var(--hl) var(--lamp-gold), var(--lamp)) 32%, transparent); }
+  100% { box-shadow: 0 2px 18px 6px transparent; }
+}
+
+/* ── C8｜換亮色／暗色：整頁淡入淡出（common.js 的 initTheme，用 View Transitions）── */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: 260ms; animation-timing-function: var(--ease-out);
+}
+
+/* ── C9｜製作頁「進行中」那一階段的圓點慢慢呼吸 ──
+   表示「還在跑，不是當掉」。慢（2.4 秒一次）、只動光圈不動大小，不搶視線。
+   分頁在背景時瀏覽器會自己停掉 CSS 動畫。
+   ★光圈畫在 ::after、只動 opacity★（2026-10-17，impeccable optimize）一首歌要跑幾十分鐘，
+   這個動畫就一直跑。動 box-shadow 每一格都要重畫；光圈本身固定、只改透明度，
+   瀏覽器可以交給合成器做，不用重畫。 */
+.stage-row .dot { position: relative; }
+.stage-row.running .dot::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 1px 8px 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  opacity: 0; animation: dotBreathe 2.4s ease-in-out infinite;
+}
+@keyframes dotBreathe { 50% { opacity: 1; } }
+
+/* ── C10｜製作頁「開始製作」可以按時，外圈慢慢呼吸（2026-10-20 使用者從三個方案選了 A）──
+   起因：主按鈕亮色是炭黑，在暖白底上「不顯眼」。光暈用 --go-glow（亮色亮黃、暗色淺香檳金），
+   約 2.8 秒亮一次再淡掉。
+   ★只在按得下去時動★ :not(:disabled) —— 還沒選歌、或已送出顯示「製作中…」時按鈕是 disabled，不會呼吸。
+   ★跟 C9 同一招：光圈固定畫在 ::after、只動 opacity★ 這顆按鈕可能整個下午都亮著，
+   動 box-shadow 每格都要重畫；只改透明度交給合成器做。
+   ★不改大小與位置★ 光圈畫在按鈕外面（box-shadow 不佔版面），旁邊的提示字不會被推動。 */
+button.btn.go-wide { position: relative; }
+button.btn.go-wide:not(:disabled)::after {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--go-glow) 70%, transparent),
+              0 0 22px 4px color-mix(in srgb, var(--go-glow) 35%, transparent);
+  opacity: 0; animation: goBreathe 2.8s ease-in-out infinite;
+}
+@keyframes goBreathe { 50% { opacity: 1; } }
+
+/* ── 減少動態效果（系統設定）──
+   拿掉位移、縮放與重複播放的動畫；保留淡入淡出與顏色（回饋還看得到）。 */
+@media (prefers-reduced-motion: reduce) {
+  button.btn:active:not(:disabled), a.btn:active, .seg button:active { transform: none; }
+  .toast { animation: fadeOnly var(--dur-base) linear; }
+  .toast.out { animation: fadeOut 160ms linear forwards; }
+  .pl-lyr.enter { animation: fadeOnly var(--dur-base) linear; }
+  .dlg, .dlg:not([open]) { transform: none; }
+  @starting-style { .dlg[open] { transform: none; } }
+  .pill.lamp, .phase-chip.lamp { animation: fadeOnly var(--dur-base) linear both; }
+  .stage-row.running .dot::after { animation: none; }
+  button.btn.go-wide:not(:disabled)::after { animation: none; opacity: .55; }   /* 不呼吸，改成一圈固定的淡光（還是看得出可以按） */
+  @supports (interpolate-size: allow-keywords) {
+    details::details-content, details[open]::details-content { transition: none; }
+  }
+}
+@keyframes fadeOnly { from { opacity: 0; } }
+@keyframes fadeOut { to { opacity: 0; } }
+/* 「✓ 已看過」是行內小字：閃光時給一點圓角，不是一條硬邊的方框 */
+.ln-reviewed.did { border-radius: var(--r-xs); }
+
+/* ── 環境檢查（2026-10-17，impeccable onboard 方案 B）──
+   設定頁最上面的卡片（.env-list）＋製作頁只在擋住製作時出現的一行（.env-line）。
+   ★符號＋文字，不只靠顏色★ ✓ 好了／✗ 要先處理／! 可以之後再說／– 用得到才需要 */
+#envSummary { margin: 0; }
+.env-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.env-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 2px 8px; font-size: 13px; }
+.env-list li b { font-weight: 600; }
+.env-list li.ok b, .env-list li.info b { font-weight: 400; }
+.env-list .ic { font-weight: 700; text-align: center; line-height: 1.65; }
+.env-list li.ok .ic { color: var(--ok); }
+.env-list li.bad .ic { color: var(--err); }
+.env-list li.warn .ic { color: var(--warn); }
+.env-list li.info .ic { color: var(--muted); }
+.env-list .how { grid-column: 2; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+/* 下載／安裝按鈕與進度（2026-10-17，settings.js 的 runEnvAction） */
+.env-list .env-act { grid-column: 2; display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
+.env-list .env-log { grid-column: 2; margin: 2px 0 0; padding: var(--sp-2); max-height: 12em; overflow-y: auto;
+                     font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+                     background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.env-line { grid-column: 1 / -1; display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap;
+            padding: 9px 14px; border-radius: var(--radius); font-size: 13px;
+            background: color-mix(in srgb, var(--err) 8%, var(--panel));
+            border: 1px solid color-mix(in srgb, var(--err) 40%, var(--line)); }
+.env-line b { color: var(--err-ink); }
+.env-line .btn { margin-left: auto; }
+
+/* ── 全部補齊（2026-10-19，GitHub 公開版；使用者看過示意圖定案）──
+   環境檢查卡片裡的一塊淡黃底區域：勾選要補的項目 → 依序下載／安裝 → 列出成功／失敗。
+   ★不加外框★ 它在卡片裡面，再加框就是「卡片裡的卡片」；只用選中色極淡的底分出區塊。
+   ★狀態用文字＋符號，不只靠顏色★（✓ 好了／⏳ 進行中／✗ 沒成功／等待中）；大小用等寬數字對齊。 */
+.fill-box { margin: var(--sp-2) 0 var(--sp-4); padding: var(--sp-3) var(--sp-4);
+            border-radius: var(--radius); background: color-mix(in srgb, var(--hl) 8%, var(--panel)); }
+.fill-box h3 { margin: 0 0 2px; font-size: 15px; font-weight: 600; }
+.fill-box .lead { margin: 0 0 var(--sp-2); font-size: 13px; color: var(--muted); }
+.fill-group { font-size: 12px; font-weight: 600; color: var(--muted); margin: var(--sp-3) 0 var(--sp-1); }
+.fill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.fill-list li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 8px; align-items: start;
+                padding: 6px 8px; border-radius: var(--r-sm); }
+/* 整列都點得到（label 包住勾選框）；hover 只給滑鼠 */
+.fill-list label { display: contents; cursor: pointer; }
+@media (hover: hover) { .fill-list li.pick:hover { background: color-mix(in srgb, var(--fg) 5%, transparent); } }
+.fill-list input { margin: 3px 0 0; }
+.fill-list .t { font-size: 13px; font-weight: 600; }
+.fill-list .n { grid-column: 2; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.fill-list .sz, .fill-list .st { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fill-list .sz { color: var(--muted); }
+.fill-list li.now { background: color-mix(in srgb, var(--hl) 16%, transparent); }
+.fill-list li.ok .st { color: var(--ok-ink); }
+.fill-list li.failed .st { color: var(--err-ink); }
+.fill-list li.wait .st, .fill-list li.skip .t, .fill-list li.skip .st { color: var(--muted); }
+.fill-foot { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-3); }
+.fill-foot .hint { font-size: 12px; flex: 1 1 18em; }
+.fill-prog { margin-top: var(--sp-3); }
+.fill-prog .lbl { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: 12px; margin: 0 0 4px;
+                  font-variant-numeric: tabular-nums; }
+.fill-prog .bar { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
+.fill-prog .bar i { display: block; height: 100%; background: var(--hl);
+                    transition: width var(--dur-base) var(--ease-out); }
+.fill-log { margin: var(--sp-2) 0 0; padding: var(--sp-2); font-size: 11px; line-height: 1.5; white-space: pre-wrap;
+            overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto;
+            background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.fill-log.full { max-height: 24em; }
+.fill-done { margin: var(--sp-3) 0 0; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .fill-prog .bar i { transition: none; } }
+
+/* ── 手機寬度（2026-10-17，impeccable adapt；手機不是主要情境，但版面不能壞）── */
+/* 拖曳把手（樣式設定頁的歌詞位置、資訊卡、原片字幕模糊框）：觸控時手指的移動交給程式，
+   不讓瀏覽器拿去捲動頁面 —— 否則拖到一半被打斷 */
+.lyric-row, .ic-row, #hsOverlay { touch-action: none; }
+
+@media (max-width: 640px) {
+  /* 頁首導覽：原本每個字斷成一行（「製／作」「批次佇／列」）。字不斷行、整排可以左右滑 */
+  .topbar { gap: 8px 12px; padding: 8px 12px; }
+  .topbar nav { flex: 1 1 100%; order: 3; overflow-x: auto; scrollbar-width: none; }
+  /* ★顯示卡資訊在手機上收起來★（2026-10-23 polish）頁首多了「使用說明」之後，製作頁這一行會把主題鈕
+     擠到第二排。這個數字在設定頁「環境檢查」也看得到，手機上不是必要資訊 */
+  .topbar .sys { display: none; }
+  .topbar nav::-webkit-scrollbar { display: none; }
+  .topbar nav a { white-space: nowrap; flex: none; }
+}
+
+/* ★門檻 1099px，不是 640★（2026-10-17 layout）表格本身要約 1193px 寬：768 平板、1024 筆電上
+   一樣要在容器裡左右捲，「產生成品」整顆在畫面外。所以表格放不下就改卡片。 */
+@media (max-width: 1099px) {
+  /* 批次佇列：表格改成一首一張卡片（原本要左右捲動，狀態、品質、操作都在畫面外）。
+     ★只改排版★ 欄位、按鈕、事件委派都照舊（queue.js 不用分兩套）。
+     欄位順序：勾選｜歌名｜歌手｜模式｜檔位｜進度｜已耗時｜狀態｜品質｜操作 */
+  #jobTable thead { display: none; }
+  #jobTable, #jobTable tbody { display: block; }
+  /* 用 flex 換行排：第一行「勾選＋歌名」，第二行「歌手・模式・檔位・耗時」小字，
+     之後進度、狀態、品質、操作各一行（order 調順序；縮排 36px 對齊歌名） */
+  #jobTable tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+                 padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  #jobTable td { padding: 0; border: 0; white-space: normal; background: none; }
+  #jobTable td.pick-col { flex: 0 0 26px; order: 0; }
+  #jobTable td.nm { flex: 1 1 calc(100% - 40px); min-width: 0; max-width: none; order: 1; font-weight: 600; }   /* 歌名自己一整行，小字資訊換到下一行 */
+  #jobTable td:nth-child(3), #jobTable td:nth-child(4), #jobTable td:nth-child(5),
+  #jobTable td:nth-child(7) { order: 2; flex: none; font-size: 12px; color: var(--muted); }
+  #jobTable td:nth-child(3) { margin-left: 36px; }
+  #jobTable td:nth-child(6), #jobTable td:nth-child(8), #jobTable td:nth-child(9),
+  #jobTable td.acts { flex: 0 0 calc(100% - 36px); margin-left: 36px; }
+  #jobTable td:nth-child(6) { order: 3; display: flex; align-items: center; gap: 8px; }
+  #jobTable td:nth-child(8) { order: 4; }
+  #jobTable td:nth-child(9) { order: 5; }
+  #jobTable td.acts { order: 6; white-space: normal; }
+  #jobTable td:nth-child(6)::before, #jobTable td:nth-child(9)::before {
+    font-size: 11px; color: var(--muted); margin-right: 6px; }
+  #jobTable td:nth-child(6)::before { content: "進度"; }
+  #jobTable td:nth-child(9)::before { content: "品質"; }
+  #jobTable td.acts .acts-wrap { flex-wrap: wrap; gap: 8px; }
+  .tbl-scroll { overflow-x: visible; }
+}
+
+/* 批次佇列每列「用不到」的前往按鈕（2026-10-17 polish）：原本 .45 淡到幾乎看不見，
+   看起來像排版缺了一格。.6 仍一眼看得出不能按，原因寫在滑鼠提示裡 */
+.tbl td.acts .btn:disabled { opacity: .6; }
+
+/* ── 版面細修（2026-10-17，impeccable layout）── */
+/* 製作頁網址列：輸入框吃到 input[type=text] 的 width:100%，把「加入」擠到下一行（這一列 85px 高） */
+#urlInput { flex: 1 1 auto; min-width: 0; width: auto; }
+/* 下載畫質的說明換行時自己一整行，不把那一列撐高 */
+.dl-quality-row #dlQualityHint { flex-basis: 100%; margin-top: calc(var(--sp-1) * -1); }
+/* 已選清單是空的時候不佔一格 gap（原本「尚未選擇任何檔案」上方多一段空白） */
+.picked:empty { display: none; }
+/* 批次佇列「建議聽 N／M 行 →」：字不放大，點擊範圍加高到 24px 以上（原本 19px） */
+.q-warn { display: inline-block; padding-block: 3px; }
+@media (max-width: 640px) {
+  /* 卡片標題旁有說明時，標題被擠到只剩 30px 寬、斷成兩行 —— 說明換到下一行 */
+  .card > h2 { flex-wrap: wrap; }
+  .card > h2 > .hint { flex-basis: 100%; }
+}
+
+/* ── 字幕時間軸頁：待確認的就地說明（2026-10-17，editor-keys.js 的 wireIssueHelp）──
+   數字可以點（虛線底線提示）；說明浮在畫面上、不推擠工具列（工具列高度＝影片大小） */
+.tl-issue-count { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; border-radius: var(--r-xs);
+                   position: relative; }
+/* 「⚠ 53」與 ⓘ 只有 15–18px 高，工具列又不能加高（影片大小靠它算）—— 透明的 ::before 往外擴點擊範圍，
+   不佔版面（2026-10-23 polish；同頁首 .page-seg a::after 的做法） */
+.tl-issue-count::before, .tl-legend::before { content: ""; position: absolute; inset: -5px -4px; }
+.tl-issue-count:hover { color: var(--fg); }
+.tl-issue-help { position: fixed; z-index: 1100; width: min(340px, calc(100vw - 16px)); padding: var(--sp-3) var(--sp-4);
+                 display: grid; gap: var(--sp-2); font-size: 13px; line-height: 1.6;
+                 background: var(--panel); color: var(--fg); border: 1px solid var(--line);
+                 border-radius: var(--radius); box-shadow: var(--shadow-pop); }
+.tl-issue-help p { margin: 0; }
+.tl-issue-help .tl-issue-prog { display: flex; align-items: center; gap: var(--sp-2); }
+.tl-issue-help .tl-issue-prog .bar { flex: 1; }
+
+/* ── 歌曲標頭列的點擊範圍（2026-10-17，WCAG 2.5.8 最小 24px）──
+   換歌選單、「樣式設定｜字幕時間軸」、「← 回到製作頁」只有 21–23px 高 —— 但★這一列不能加高★
+   （字幕時間軸頁的影片大小＝視窗扣掉這一列，加 1px 影片就小一截）。
+   做法：每顆按鈕用一個看不見的 ::after 往上下各延伸 3px 當點擊區，外觀與排版完全不變。
+   .page-seg 原本靠 overflow:hidden 切圓角 —— 那會連延伸出去的點擊區一起切掉，
+   所以改成兩端的連結自己帶圓角。 */
+.song-switch, .page-seg a, .editor-head a.btn { position: relative; }
+.song-switch::after, .page-seg a::after, .editor-head a.btn::after {
+  content: ""; position: absolute; left: 0; right: 0; top: -3px; bottom: -3px;
+}
+.page-seg { overflow: visible; }
+.page-seg a:first-child { border-radius: var(--r-md) 0 0 var(--r-md); }
+.page-seg a:last-child { border-radius: 0 var(--r-md) var(--r-md) 0; }
+
+/* ── 字幕時間軸頁：快速檢查模式（2026-10-17，editor-review.js）──
+   入口在行清單上方那一排；面板浮在畫面左下（position: fixed）—— 不推擠任何東西，影片大小不變 */
+.qc-start { color: var(--hl-ink); border-color: color-mix(in srgb, var(--hl) 70%, var(--line)) !important;
+            background: color-mix(in srgb, var(--hl) var(--hl-tint), var(--panel-2)) !important; font-weight: 600; }
+/* 放左下：右下是字幕時間軸「第一次使用」的提示框，兩個會疊在一起 */
+.qc-panel { position: fixed; left: var(--sp-4); bottom: var(--sp-4); z-index: 1150;
+            width: min(420px, calc(100vw - 32px)); display: grid; gap: var(--sp-2);
+            padding: var(--sp-3) var(--sp-4); background: var(--panel); color: var(--fg);
+            border: 1px solid color-mix(in srgb, var(--hl) 60%, var(--line)); border-radius: var(--radius);
+            box-shadow: var(--shadow-pop); font-size: 13px; }
+.qc-panel .qc-head { display: flex; align-items: baseline; gap: var(--sp-2); }
+.qc-panel .qc-where { color: var(--muted); font-size: 12px; }
+.qc-panel.playing .qc-where::after { content: "　播放中…"; color: var(--accent-ink); }
+.qc-panel .qc-text { margin: 0; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.qc-panel .qc-prog { display: flex; align-items: center; gap: var(--sp-2); font-size: 12px; color: var(--muted); }
+.qc-panel .qc-prog .bar { flex: 1; }
+.qc-panel .qc-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.qc-panel kbd { font: inherit; font-size: 11px; padding: 0 5px; margin-left: 4px; border-radius: var(--r-xs);
+                border: 1px solid color-mix(in srgb, currentColor 35%, transparent); opacity: .85; }
+
+/* ── 設定頁：版本與更新（2026-10-17，settings.js 的 onUpdateCheck）── */
+#updNow, #updMsg { margin: 0; }
+.upd-result { display: grid; gap: var(--sp-2); }
+.upd-list { margin: 0; padding-left: 1.25em; max-height: 14em; overflow-y: auto; }
+
+/* ── 初次使用導覽（2026-10-23 使用者看過三種示意圖選 C；web/tour.js）──
+   畫面變暗、只亮出一個地方：亮框本身用超大的 box-shadow 把四周塗暗（中間是透的，看得到底下的按鈕），
+   外面一層透明擋板吃掉點擊 —— 導覽開著時不會誤觸開始製作。
+   ★疊在所有浮層之上★（播放速度 1200、待確認說明 1100、快速檢查 1150）；對話框是 top layer，不受影響。
+   換位置時亮框平移（減少動態效果時直接跳）。 */
+.tour-block { position: fixed; inset: 0; z-index: 1400; background: transparent; }
+.tour-hole { position: fixed; z-index: 1401; pointer-events: none; border-radius: var(--radius);
+             box-shadow: 0 0 0 3px var(--accent), 0 0 0 9999px rgba(5, 8, 15, .62);
+             transition: left var(--dur-base) var(--ease-out), top var(--dur-base) var(--ease-out),
+                         width var(--dur-base) var(--ease-out), height var(--dur-base) var(--ease-out); }
+.tour-tip { position: fixed; z-index: 1402; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius);
+            background: var(--panel); color: var(--fg); border: 1px solid var(--accent); box-shadow: var(--shadow-pop); }
+.tour-tip b { display: block; font-size: 15px; margin-bottom: 2px; }
+.tour-tip p { margin: 0; font-size: 13px; line-height: 1.65; color: var(--fg); }
+.tour-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
+             margin-top: var(--sp-3); flex-wrap: wrap; }
+.tour-n { font-size: 12px; color: var(--muted); }
+.tour-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.tour-btns .btn { min-height: 32px; }
+@media (prefers-reduced-motion: reduce) { .tour-hole { transition: none; } }
+
+/* ── 使用說明書（2026-10-23，web/help.html＋help.js）──
+   ★閱讀型頁面★ 行寬收在約 46em、字級比操作頁大一級；寬螢幕目錄固定在左邊，窄螢幕排到最上面。
+   中英文成對寫在同一頁：body[data-lang] 決定顯示哪一種（help.js 切換）。截圖用自己的寬高屬性預留位置，
+   載入時不跳版。 */
+body[data-lang="zh"] .en, body[data-lang="en"] .zh { display: none !important; }
+.help-wrap { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--sp-6);
+             max-width: 1180px; margin: 0 auto; padding: var(--sp-6) var(--sp-4) 64px; }
+.help-toc { position: sticky; top: 76px; align-self: start; max-height: calc(100vh - 96px); overflow-y: auto;
+            padding: var(--sp-3) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius);
+            background: var(--panel); }
+.help-toc ol { margin: var(--sp-3) 0 0; padding-left: 1.4em; font-size: 14px; line-height: 2; }
+.help-toc a { color: var(--fg); text-decoration: none; }
+.help-toc a:hover { color: var(--accent-ink); text-decoration: underline; }
+.help-lang { display: flex; gap: 6px; }
+.help-lang .btn { flex: 1; min-height: 32px; }
+.help-lang .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
+.help-body { max-width: 46em; font-size: 15px; line-height: 1.8; }
+.help-body h1 { font-size: 30px; line-height: 1.3; margin: 0 0 var(--sp-2); }
+.help-body h2 { font-size: 21px; margin: 44px 0 var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
+.help-body section { scroll-margin-top: 76px; }
+.help-body ul, .help-body ol { padding-left: 1.4em; }
+.help-body li { margin: 4px 0; }
+.help-steps li { margin: 8px 0; }
+.help-lead { font-size: 16px; color: var(--muted); margin: 0 0 var(--sp-3); }
+.help-note { font-size: 13px; color: var(--fg); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line);
+             background: color-mix(in srgb, var(--accent) 6%, var(--panel)); border-radius: var(--radius); }
+.help-body code { padding: 1px 6px; border-radius: var(--r-xs); background: var(--panel-2); font-size: 13px; }
+.help-body figure { margin: var(--sp-4) 0; }
+.help-body figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius);
+                        background: var(--panel-2); }
+.help-body .help-fig-sm img { width: auto; max-width: min(100%, 497px); }
+.help-body figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.help-body details { margin: 8px 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius);
+                     background: var(--panel); }
+.help-body details summary { cursor: pointer; font-weight: 600; }
+.help-body details p { margin: 8px 0 2px; }
+.help-top { margin-top: 40px; font-size: 14px; }
+/* 擴寫版說明書（2026-10-23）：小標、表格、按鍵、名詞表。表格窄螢幕自己橫捲，不撐寬整頁 */
+.help-body h3 { font-size: 16px; margin: var(--sp-4) 0 var(--sp-1); }
+.help-body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse;
+  margin: var(--sp-2) 0 var(--sp-3); font-size: 14px; line-height: 1.6; }
+.help-body th, .help-body td { padding: 6px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.help-body th { background: var(--panel-2); font-weight: 600; white-space: nowrap; }
+.help-body kbd { display: inline-block; min-width: 1.6em; padding: 0 6px; border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: var(--r-xs); background: var(--panel-2); font: 12px/1.7 ui-monospace, Consolas, monospace;
+  text-align: center; white-space: nowrap; }
+.help-dl dt { font-weight: 600; margin-top: var(--sp-2); }
+.help-dl dd { margin: 2px 0 0 1.2em; color: var(--fg); }
+/* 頁首右上角的「使用說明」：跟主題切換鈕同高，不加高頁首（字幕時間軸頁的影片大小靠頁首高度算） */
+.topbar .help-link { white-space: nowrap; }
+.topbar .help-link[aria-current="page"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+@media (max-width: 860px) {
+  .help-wrap { grid-template-columns: minmax(0, 1fr); }
+  .help-toc { position: static; max-height: none; }
+  .help-toc ol { columns: 2; column-gap: var(--sp-4); }
+}
+@media (max-width: 480px) { .help-toc ol { columns: 1; } .help-body h1 { font-size: 22px; } }
+
+/* ── 介面語言（2026-10-29，web/i18n.js）───────────────────────────────
+   頁首右上角的下拉選單（使用者從三個示意方案選 C）：★跟主題鈕同高，不加高頁首★
+   （字幕時間軸頁的影片大小靠頁首高度算）。全域的 select 是 width:100%，這裡要蓋掉 */
+.topbar select.lang-select {
+  width: auto; flex: none; margin: 0; padding: 0 26px 0 10px; height: 34px;
+  font-size: 13px; cursor: pointer;
+}
+/* i18n-boot.js：英文模式換字之前先藏，避免閃一下中文（最多 1.5 秒，之後一定拿掉） */
+html.i18n-pending body { visibility: hidden; }
+/* CSS 自己寫的字（::after 的 content）在英文模式換成英文 */
+html[lang="en"] details.hint-more > summary::after { content: "  More ▾"; }
+html[lang="en"] details.hint-more[open] > summary::after { content: "  Less ▴"; }
+html[lang="en"] .sec-fold::after { content: "Expand ▾"; }
+html[lang="en"] details[open] > .sec-fold::after { content: "Collapse ▴"; }
+/* 佇列表格的卡片欄名只在窄螢幕的卡片版面出現（與原規則同一個斷點，見上方 max-width: 1099px） */
+@media (max-width: 1099px) {
+  html[lang="en"] #jobTable td:nth-child(6)::before { content: "Progress"; }
+  html[lang="en"] #jobTable td:nth-child(9)::before { content: "Quality"; }
+}
+html[lang="en"] .qc-panel.playing .qc-where::after { content: "  Playing…"; }
+/* 英文字比較長：字幕時間軸頁的控制列在英文模式收得更緊，★維持一排★（折成兩排影片會變小，
+   見上方 .ctl-row 的說明）。只動內距、間距、字級；按鈕高度不變 */
+html[lang="en"] .ctl-row { gap: 4px; }
+html[lang="en"] .ctl-row > .btn, html[lang="en"] .ctl-row #speedCtl .btn { padding-left: 7px; padding-right: 7px; font-size: 12px; }
+/* 「上一行／下一行」在英文模式一律只留圖示（名稱由 aria-label 提供，滑鼠停留有 title） */
+html[lang="en"] .ctl-row .lbl { display: none; }
+/* 手機寬度：語言選單收小一點，跟品牌名、使用說明、主題鈕擠在同一排 —— ★頁首不能因為多了它而加高★
+   （390 寬加了選單之前頁首約 98px；選單用原本的內距會把主題鈕擠到第三排） */
+@media (max-width: 640px) {
+  .topbar select.lang-select { padding: 0 18px 0 6px; font-size: 12px; background-position: right 4px center; }
+  .topbar { gap: 8px 8px; }
+  /* 英文的「KTV Video Maker」「User Guide」比中文長，360 寬也要擠得進一排 */
+  .topbar .brand { font-size: 14px; margin-right: 0; }
+  .topbar .help-link { padding-left: 8px; padding-right: 8px; font-size: 12px; }
+}
+/* 400 以下（360 寬的手機）：英文頁首還差約 26px，再收一點間距與內距，維持一排 */
+@media (max-width: 400px) {
+  .topbar { gap: 8px 6px; }
+  .topbar .brand { font-size: 13px; }
+  .topbar select.lang-select { padding: 0 16px 0 5px; }
+  .topbar .help-link { padding-left: 6px; padding-right: 6px; }
+  .topbar #themeToggle { padding-left: 9px; padding-right: 9px; }
+}
+
+/* ── 頁首的贊助按鈕（2026-12-07，使用者從示意版本選 E「亮黃實心」）────────────
+   咖啡杯＋「請我喝咖啡」；中文介面連 Portaly、英文介面連 Ko-fi（href 由 i18n.js 依語言填）。
+   ★顏色走品牌亮黃 --hl★（亮色 #f5cf4a、暗色 #d9b45a，四個主題區塊早就各有一份），不另寫色碼。
+   ★跟其他頁首按鈕同高，不加高頁首★（字幕時間軸頁的影片大小靠頁首高度算）：邊框維持 1px，
+   用不到 2px 的粗框（示意圖量過，2px 會讓頁首高 2px）。 */
+.topbar .sponsor-link {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none;
+  font-weight: 600;
+  background: var(--hl); color: var(--hl-solid-fg);
+  border-color: color-mix(in srgb, var(--hl) 82%, var(--fg));
+}
+.topbar .sponsor-link:hover { background: color-mix(in srgb, var(--hl) 90%, var(--fg)); color: var(--hl-solid-fg); }
+.topbar .sponsor-link .sp-cup { flex: none; }
+/* 手機寬度：文字放不下，只留杯子（名稱由 aria-label 提供）。
+   ★360 寬的英文頁首原本只剩 7px★，加了杯子要再騰出約 30px：
+   語言選單在手機上顯示「中文／EN」（i18n.js 換選項文字）、400 以下「使用說明」顯示「說明／Help」 */
+@media (max-width: 640px) {
+  .topbar .sponsor-link { padding-left: 6px; padding-right: 6px; }
+  .topbar .sponsor-link .sp-txt { display: none; }
+  .topbar .sponsor-link .sp-cup { width: 17px; height: 17px; }
+}
+@media (max-width: 400px) {
+  /* 原本的字留在 DOM 裡（螢幕閱讀器照樣念「使用說明」），畫面上換成短字；
+     「/ ""」＝短字不再被念一次 */
+  .topbar .help-link { font-size: 0; }
+  .topbar .help-link::before { content: "說明" / ""; font-size: 12px; }
+  html[lang="en"] .topbar .help-link::before { content: "Help" / ""; }
+}
+/* 批次佇列的操作欄：按鈕是固定寬（46／40px），英文小字用短版（queue.js 的 data-en：Folder、Video）
+   再縮一號，放得進原本的寬度 —— 表格不變寬、最右邊的按鈕不會被推出卡片外 */
+html[lang="en"] .act-nav .btn small, html[lang="en"] .act-rm .btn small { font-size: 10px; letter-spacing: -.2px; }
+/* 英文的進度欄（「Final video ✓」＋「Needs update」）可以折行，不要撐寬整張表 */
+html[lang="en"] #jobTable td:nth-child(6) { white-space: normal; min-width: 110px; }
+@media (min-width: 1100px) {
+  html[lang="en"] #jobTable th, html[lang="en"] #jobTable td { padding-left: 6px; padding-right: 6px; }
+}

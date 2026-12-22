@@ -1,0 +1,179 @@
+# KTV 影片製作 — 使用者設定（規格書 §10）
+#
+# 分層：本檔（可入庫的共用設定）＋ config.local.yaml（機器專屬覆寫，不入庫）。
+# 缺項會由 app/core/config.py 的 DEFAULTS 補上，所以本檔只需寫要覆寫的部分。
+# 完整欄位表見規格書 §10；目前僅列出 Phase 1 已實作用到的項目。
+version: 1
+
+paths:
+  models_dir:    "AI模型"
+  workspace_dir: "專案工作區"
+  output_dir:    "輸出"
+  fonts_dir:     "字型"
+  themes_dir:    "主題"
+  logs_dir:      "logs"
+
+# 三檔位的模型組合（§6.5）。★VRAM 與耗時為 RTX 3050 實測值★
+profiles:
+  speed:      # S3 實測 32.5 秒 / 0.80 GB
+    separator: "htdemucs.yaml"
+    asr:       "whisper_large_v3_turbo"
+    # ★這裡原本是 "whisperx"，每首歌都白白降級一次★（2026-09-13 改）
+    #   whisperx 從未實作，S6 一律降級成 ctc_forced_aligner —— 行為沒差，
+    #   但每首歌都多一則降級警告，UI 上也顯示一個不會被用到的模型名。
+    #   而且規格書 §6.4.1 自己記著「WhisperX 對**歌唱長拉音**處理較弱，
+    #   容易在轉音處偏移」—— 真的實作了反而會讓極速檔的對齊變差。
+    aligner:   "ctc_forced_aligner"
+  balanced:   # S3 實測 58.8 秒 / 3.68 GB
+    separator: "vocals_mel_band_roformer.ckpt"
+    asr:       "whisper_large_v3_turbo"
+    aligner:   "ctc_forced_aligner"
+  flagship:
+    separator: "model_bs_roformer_ep_317_sdr_12.9755.ckpt"
+    # 三款裡辨識最準（實測「獨自關在房間」只有它對），代價是慢 8.7 秒、
+    # 多吃 1.7 GB 顯存。顯存吃緊時可在 UI 改選 firered_asr。
+    asr:       "qwen3_asr"
+    aligner:   "mfa"        # 選配，偵測不到自動降級（§6.4.1）
+
+# ★台語強制覆寫，不分檔位★（§6.3）
+# 其他模型的台語辨識率不堪用，讓使用者在極速檔誤用只會製造大量錯字
+language_overrides:
+  nan:
+    asr: "breeze_asr_26"
+
+hardware:
+  vram_safety_margin_mb: 800   # 預算 = nvidia-smi free − 此值，每次 job 前重算（§9.1.1）
+  isolate_gpu_stages: true     # ★不建議關閉★ 關掉父行程會累積顯存（§9.1.2）
+  subprocess_timeout_s: 3600
+
+# 歌詞取得（§4.6）
+lyrics:
+  # ★不要改成 s2twp★ 那個 p 會做「大陸用語→台灣慣用語」的詞彙替換，
+  # 實測把〈七里香〉的「我的愛溢出就像雨水」轉成「溢位」（overflow 的譯法），
+  # 不報錯、只是靜靜產出錯字幕。s2tw 仍會把簡體「里面」正確轉成「裡面」。
+  opencc_mode: "s2tw"           # 簡→繁＋台灣字形。★Whisper 系模型對中文預設輸出簡體★
+  duration_tolerance_s: 3       # 線上來源的時長驗證容差
+  request_interval_s: 2         # 對同一站點的最小請求間隔
+  providers:
+    # ★順序就是降級順序★ 前一個找不到才試下一個。
+    - id: lrclib          # 免金鑰、合規，多半有逐行時間戳 —— 永遠排第一
+      enabled: true
+      timeout_s: 8
+    - id: qqmusic         # 華語覆蓋率高，多半也有逐行時間戳
+      enabled: true       # ★爬蟲來源★ 服務條款通常禁止自動化存取（§4.6）
+      timeout_s: 10
+    - id: mojim           # 魔鏡歌詞網。**只有純文字、沒有時間軸**
+      enabled: true       # ★爬蟲來源★ 同上
+      timeout_s: 12
+  # ★台語關鍵字前置判定（§6.3.1）★
+  #   Whisper 的語言標籤集合裡**沒有台語** —— 台語音訊送進去偵測必定回 zh，
+  #   所以 `--language auto` 永遠選不到 Breeze-ASR-26。補救方式是檢查檔名
+  #   與其上兩層資料夾名稱，命中就強制 nan。
+  #   實務建議：台語歌單獨放一個名稱含「台語」的資料夾再整批丟進去。
+  taigi_keywords:
+    - 台語
+    - 臺語
+    - 閩南
+    - 閩南語
+    - 河洛
+    - 洛語
+    - Taigi
+    - Tâi-gí
+    - Taiwanese
+    - Hokkien
+
+# 人聲區間偵測（§4.7）
+alignment:
+  # ★預設 energy 不是 silero★ Silero VAD 針對說話訓練，對歌唱漏檢一半以上
+  #   實測：能量法 68.1% vs Silero 預設門檻 29.7%，導致 7/9 間奏誤判、
+  #   4 組倒數提示燈亮在演唱中。分離後的人聲軌「有能量=有人唱」，夠用且更準。
+  vad_method: "energy"        # energy | silero | union
+  vad_threshold: 0.06
+
+  # 低信心度警告門檻。★0.30 不是 0.75★
+  #   唱歌的 CTC 逐幀機率天生就比說話低（長音、抖音、轉音都會拉低），
+  #   實測信心度中位數僅 0.635 —— 用 0.75 當門檻會標掉 210/315 個字，
+  #   等於整首都在示警，使用者就不會再看警告了。0.30 只標真正的離群值
+  #   （實測 53 個，17%），警告才有意義。
+  low_confidence_threshold: 0.30
+
+loudness:
+  max_gain_db: 12.0            # 超過視為分離異常，放棄回貼以免放大底噪（§4.5）
+
+retention:
+  keep_instrumental: true      # ★重壓免重跑 AI 的關鍵，不建議關閉★
+  keep_vocals: true            # ★S6 需要它★ 設 false 的話事後換對齊器重跑 S6
+                               #   會觸發連帶重跑 S3（runner 的輸入檔相依檢查）
+  keep_source: true            # 設 false 可省約 38 MB／首，但 yt-dlp 來源要重下載
+  keep_preview: true           # ★壓制時已順便產出，刪掉等於白做★
+  log_retention_days: 30
+
+metadata:
+  # ★HTTP header 必須是 ASCII★ 含中文會讓 httpx 直接拋 UnicodeEncodeError
+  user_agent: "ktv-studio/1.0 (https://github.com/aiforme1225/ktv-studio)"
+  musicbrainz_lookup: true
+  lookup_timeout_s: 5
+
+# 成品檔名（規格書 §4.2）。可用 {artist}／{title}／{album}／{date}／{profile}
+# ★內建「歌手_歌名」★（2026-10-08 使用者要求，例：藍又時_孤單心事）
+#   查不到歌手時，那個變數連同後面的分隔符號一起拿掉（只剩「孤單心事」）。
+#   每個變數都會先去掉 Windows 檔名不允許的字元（冒號會讓成品寫進 NTFS 的 ADS）。
+output:
+  filename_template: "{artist}_{title}"
+
+# 壓制畫面（§4.3.5）
+render:
+  # 原片硬字幕遮蓋。sigma 隨解析度等比縮放，基準為 1080p
+  hardsub_blur_sigma: 24
+  hardsub_band_ratio: 0.30      # band 模式模糊畫面底部的比例
+  # ★不羽化會在畫面中央拉出一條水平接縫，看起來像壞掉而不是設計★
+  hardsub_feather_ratio: 0.40   # 羽化高度佔模糊帶的比例
+  # 成品的 NVENC 編碼參數（2026-10-11 實測，scripts/measure_s8_encode.py）
+  #   三首 1080p 各 40 秒、VMAF 對照無損：p5→p4 編碼快 24–29%、VMAF 只少 0.2
+  #   （97.1 → 96.9，人眼分不出）；p1 再快一些但 VMAF 掉到 94–96。
+  #   ★60fps 的片換 preset 幾乎沒差★ 時間都花在 libass 燒字幕（見規格書 §4.9）。
+  #   cq 越大檔案越小、畫質越低；21 是 Phase 1 起的預設。
+  #   ★2026-10-11 使用者定案改用 p4★（Phase 1 起原本是 p5）
+  #   沒有可用的 NVENC 時自動改用 CPU（libx264 veryfast／crf 19），這兩項不影響它
+  nvenc_preset: p4               # p1（最快）～ p7（最慢最好）
+  nvenc_cq: 21                   # 0–51
+
+# 純音訊來源的視覺化背景（§4.3.2）
+# ★像素量一律以 1080p 為基準★ 實際使用時依輸出高度等比縮放，
+#   理由同 §4.3.1 的 blur_sigma：這些量的單位是像素，同一個值在 4K 上
+#   的視覺效果只有 1080p 的一半。
+#
+# ★以下三個預設值與規格書 §4.3.2 的字面值不同，都是 2026-09-04 實測回填★
+visual:
+  fps: 25
+  cover_blur_sigma: 40          # 背景層高斯模糊
+  # 規格書寫 -0.25，實測背景中段只剩 13/255、邊緣是 0，sigma=40 的模糊
+  # 等於白算。-0.18 讓背景維持 75，與封面的 119 有層次又不搶字幕。
+  cover_brightness: -0.18
+  cover_saturation: 0.6
+  cover_art_ratio: 0.6667       # 正方形封面邊長佔畫面高度的比例（1080p → 720px）
+  # 規格書寫 8，但 8px 在 720x720 上佔 1.1%，實質等於直角。
+  cover_corner_radius: 24
+  cover_shadow: true            # 封面陰影
+  cover_shadow_offset: 10
+  cover_shadow_blur: 12
+  # ★規格書要求開啟，實測後改為預設關閉★
+  #   vignette 在 16:9 上會拉出明顯的橢圓聚光，像打光失誤而不是氛圍；
+  #   四角一律被壓到 0（連 brightness=0 都一樣），背景在角落完全消失。
+  #   設定保留給想要的人，但不當預設。
+  #   註：開啟時暗角是烘進預合成靜態圖的，不逐幀套用 —— 實測逐幀跑
+  #   vignette 比 zoompan 貴一倍（30 秒片段 6 秒 vs 3 秒）。代價是暗角
+  #   會跟著畫面一起呼吸，縮放範圍僅 1.00–1.04，肉眼看不出來。
+  vignette: false
+  breathe_period_s: 12          # 呼吸週期
+  breathe_amount: 0.04          # scale 1.00 ↔ 1.04
+
+# 預覽底片（§4.3.4）—— 給 Web UI 的 <video> 播放，JASSUB 在其上疊字幕
+preview:
+  # 壓制時順便產出 preview.mp4（同一個 ffmpeg 指令的第二個輸出，來源只解碼
+  # 一次）。★只有模式二會產★ —— 模式一沒有字幕要疊，且它的定位是「⚡ 極速」，
+  # 多一次 480p 編碼會拖累頭號指標。
+  # 關掉可省約 15 MB／首，但進樣式設定／字幕時間軸頁時要等它重生。
+  # ★重生走的是完整 S8★ 實測 12 分 04 秒的片要 96 秒（不是舊註解寫的
+  #   20–40 秒）。設定頁的「先做到可預覽」模式只產底片，實測 28.6 秒。
+  auto_generate: true

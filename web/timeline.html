@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<!--
+  頁面二之二：字幕時間軸調整頁（規格書 §7.3 的區塊 C）
+
+  ╔══════════════════════════════════════════════════════════════════════════╗
+  ║ ★★ 為什麼樣式與時間軸要拆成兩頁 ★★（2026-09-10 使用者回報）             ║
+  ║                                                                          ║
+  ║ 舊版是「上排 樣式｜預覽、下排 時間軸滿版」一頁到底。時間軸在最下面，     ║
+  ║ 拖曳逐字色塊時影片預覽早就捲出畫面外 —— 而「邊看邊對」正是這件事唯一     ║
+  ║ 的做法，等於要一直上下捲。                                               ║
+  ║                                                                          ║
+  ║ 拆頁之後這一頁只放「對時間」需要的東西，版面改成：                       ║
+  ║     ┌─────────────┬─────────────┐                                        ║
+  ║     │ 歌詞行清單   │  影片預覽    │  ← 兩者都在第一屏                     ║
+  ║     ├─────────────┴─────────────┤                                        ║
+  ║     │ 批次工具列                 │                                        ║
+  ║     ├───────────────────────────┤                                        ║
+  ║     │ 波形＋逐字色塊（滿版）      │  ← 行清單讓出寬度，時間軸看得更長      ║
+  ║     └───────────────────────────┘                                        ║
+  ║                                                                          ║
+  ║ 兩頁**共用同一支 web/editor.js**，用 <body data-page> 決定要啟用哪一半，  ║
+  ║ 不複製一份 —— 這個專案已經吃過好幾次「兩份實作各自演化」的虧。           ║
+  ╚══════════════════════════════════════════════════════════════════════════╝
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字幕時間軸 — KTV 影片製作</title>
+<!-- ★分頁圖示用 inline SVG，不放實體 favicon.ico★（2026-09-18）
+     瀏覽器每開一個分頁都會自動去要 /favicon.ico，沒有就是一條固定的
+     404 —— 功能沒事，但排查問題時多一層要過濾的雜訊。寫成 data URI
+     之後瀏覽器就不再去要那個路徑，也不必多一個二進位檔進版控。
+     ★`#` 必須寫成 %23★ 在 data URI 裡它是 fragment 的開頭，
+     沒編碼的話顏色會整段失效，圖示變成一個黑方塊。 -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+</head>
+<body data-page="timeline">
+<header class="topbar">
+  <span class="brand">KTV 影片製作</span>
+  <nav>
+    <a href="/">製作</a>
+    <!-- data-keep-song：JS 會把目前的 ?song= 接上去，換頁才不會掉回選歌畫面 -->
+    <a href="/editor.html" data-keep-song="/editor.html">樣式設定</a>
+    <a href="/timeline.html" data-keep-song="/timeline.html" aria-current="page">字幕時間軸</a>
+    <a href="/queue.html">批次佇列</a>
+    <a href="/settings.html">設定</a>
+  </nav>
+  <span class="spacer"></span>
+  <!-- 使用說明書（2026-10-23）：跟主題鈕同高，不加高頁首 -->
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" title="使用說明（中文／English）">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+</header>
+
+<!-- 還沒指定 ?song= 或工作區沒有歌詞資料時顯示這裡，不渲染下面的編輯畫面 -->
+<!-- 頁名給螢幕閱讀器（視覺上頁首已經標出目前在哪一頁，2026-10-16 harden） -->
+<h1 class="sr-only">字幕時間軸</h1>
+<div class="layout" id="pickView" role="main" style="grid-template-columns:minmax(0,1fr)">
+  <section class="card">
+    <h2>選擇要調整時間軸的歌</h2>
+    <div class="body">
+      <p class="hint" id="pickHint">請選擇一首已經有歌詞資料的歌。</p>
+      <div class="picked" id="pickList"></div>
+    </div>
+  </section>
+</div>
+
+<div class="editor-wrap hidden" id="editView" role="main">
+
+  <!-- 歌曲標頭 -->
+  <div class="editor-head">
+    <!-- ★歌曲工作台★（2026-10-12，editor-songbar.js）歌名就是換歌選單：按下去列出每首歌的
+         狀態與待確認數，點了直接換過去，不必退回選歌清單。旁邊一組「樣式設定｜字幕時間軸」，
+         data-keep-t：切換時帶著播放位置（&t=秒）。★同一排、不加高★ 時間軸頁的影片大小
+         由剩下的高度決定，這一列多高影片就少多高。 -->
+    <div class="song-switch-wrap">
+      <button type="button" class="song-switch" id="songSwitch" aria-haspopup="listbox"
+              aria-expanded="false" title="換一首歌"><b id="songTitle">—</b><span class="hint"
+              id="songArtist"></span><span class="caret" aria-hidden="true">▾</span></button>
+      <div class="song-menu hidden" id="songMenu"></div>
+    </div>
+    <span class="page-seg" role="group" aria-label="這首歌的兩個工作頁">
+      <a href="/editor.html" data-keep-song="/editor.html" data-keep-t>🎨 樣式設定</a><a
+         href="/timeline.html" data-keep-song="/timeline.html" data-keep-t aria-current="page">⏱ 字幕時間軸</a>
+    </span>
+    <span class="hint" id="draftState"></span>
+    <span class="spacer"></span>
+    <a class="btn" href="/">← 回到製作頁</a>
+  </div>
+
+  <!-- ═══════ 上排：歌詞行清單 ／ 影片預覽（兩者都要留在第一屏）═══════ -->
+  <div class="editor-top">
+
+    <!-- 左上：歌詞行清單。點一行就跳到那一行的起點，並把下方時間軸捲到置中 -->
+    <section class="card">
+      <h2>歌詞行<span class="spacer"></span>
+        <span class="hint" id="lineCount"></span></h2>
+      <!-- ★多選後批次標註聲部★（2026-09-23 使用者要求）
+           右鍵選單本來就能指定整行，但那是藏起來的功能。工具列一直擺著，
+           本身就在告訴使用者「這件事做得到」。
+           ★整列固定高度、永遠在★ 只在有選取時才出現的話，第一次點選會把
+           清單往下推一列，緊接著的 Shift＋點選就點到別行去了。
+           行為在 editor.js 的 onLineClick／wireLineBar。 -->
+      <div class="ln-bar" id="lineBar">
+        <!-- ★快速檢查★（2026-10-17，editor-review.js）只走待聽的行、播完一行自動停，按 Enter 標為看過並往下。
+             放在這一排（固定高度、本來就是行的操作），不放工具列 —— 工具列加寬會換行、影片變小 -->
+        <button class="btn tiny qc-start" type="button" id="qcStart"
+                title="一行一行聽「待聽」的行：播完自動停，沒問題按 Enter 標為看過並跳下一行；R 再聽、Esc 停下來調">▶ 快速檢查</button>
+        <button class="btn tiny" type="button" id="lineSelAll" data-kbd="selectAllLines" title="行清單全選／取消全選">全選</button>
+        <span class="hint ln-sel-info" id="lineSelInfo"></span>
+        <button class="btn tiny" type="button" data-singer="M" data-kbd="singerM" disabled><span class="ln-emoji">👨 </span>男聲</button>
+        <button class="btn tiny" type="button" data-singer="F" data-kbd="singerF" disabled><span class="ln-emoji">👩 </span>女聲</button>
+        <button class="btn tiny" type="button" data-singer="MF" data-kbd="singerMF" disabled><span class="ln-emoji">👥 </span>合唱</button>
+        <button class="btn tiny" type="button" data-singer="" data-kbd="singerClear" disabled
+                title="清除選取行的聲部（回到主題的一般配色）">清除</button>
+      </div>
+      <div class="body" style="padding:0">
+        <div class="tl-lines tl-lines-full">
+          <ul id="lineList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右上：即時影片預覽（與樣式頁同一份標記，行為由 editor.js 共用）-->
+    <section class="card">
+      <!-- ★這張卡片刻意沒有標題列★（2026-09-14 使用者要求）
+           「預覽」兩個字不需要 —— 底下就是影片，看得出來是什麼。而那條
+           標題列連 padding 佔 44px，這一頁的垂直空間就是影片的大小
+           （寬度由高度經 16:9 反推，1px 高約換 1.8px 寬），拿掉最划算。
+           「套用並重壓」改放到下方控制列的最右邊。 -->
+      <div class="body">
+        <div class="stage" id="stage">
+          <!-- ★禁用子母畫面★（2026-09-18）這頁沒有原生控制列，但**右鍵選單
+               照樣叫得出 PiP**。字幕是 JASSUB 疊在另一張 canvas 上的，
+               PiP 只收 video 的畫面 —— 開出來會是沒有歌詞的畫面。
+               同 index.html 的說明。 -->
+          <!-- ★這裡不寫 controls★ 平常用舞台下方那排自訂按鈕；
+               進全螢幕時由 common.js 的 setupStageFullscreen() 動態補上
+               （那排自訂按鈕在頁面上，不會跟著進全螢幕）。
+               controlsList 先寫好，補上 controls 的那一刻就會生效。 -->
+          <video id="video" controlsList="nodownload nofullscreen"
+                 disablePictureInPicture playsinline preload="metadata"></video>
+          <div class="placeholder" id="stagePlaceholder">載入中…</div>
+          <div class="regen hidden" id="regenBox">
+            <div class="bar" style="width:70%"><i id="regenBar" style="width:0%"></i></div>
+            <span class="hint" id="regenMsg">正在重新產生預覽底片…</span>
+          </div>
+        </div>
+        <!-- 快速拖曳／點擊跳轉用的時間軸（不同於下方逐字微調用的大時間軸）-->
+        <div class="row seekbar-row">
+          <input type="range" id="seekBar" min="0" max="0" step="0.1" value="0" aria-label="播放位置">
+          <span class="hint" id="seekTime">00:00 / 00:00</span>
+        </div>
+        <!-- ★控制列壓成一排★ 這一頁要同時容得下「夠大的影片」與「下方的
+             時間軸」，而播放鍵、音軌切換原本各佔一排、加上外距共吃掉約
+             100px 的垂直空間 —— 那是純浪費，它們本來就很窄。 -->
+        <!-- ★控制列不可以折成兩行★（2026-10-16 impeccable critique）1366 寬時折行，
+             「產生成品」被下方時間軸卡片壓住只剩半截（這一頁唯一的主要動作）。
+             app.css 的 .ctl-row 依卡片寬度（container query）收緊間距、
+             把「上一行／下一行」收成只剩圖示 —— 影片大小不受影響。
+             .lbl 收起來時名稱由 aria-label 提供，title 照舊由 applyKbdTitle 補快捷鍵。 -->
+        <div class="row ctl-row">
+          <button class="btn" id="playPause" data-kbd="playPause" title="播放／暫停">▶ 播放</button>
+          <button class="btn" id="seekBack" data-kbd="seekBack" title="倒退 5 秒">-5s</button>
+          <button class="btn" id="seekFwd" data-kbd="seekFwd" title="快轉 5 秒">+5s</button>
+          <button class="btn" id="prevLine" data-kbd="prevLine" aria-label="上一行">⏮<span class="lbl"> 上一行</span></button>
+          <button class="btn" id="nextLine" data-kbd="nextLine" aria-label="下一行">⏭<span class="lbl"> 下一行</span></button>
+          <!-- ★預覽播放速度：按了彈出面板★（2026-10-08 使用者要求與打點區塊一致）
+               滑軌＋／−、每格 0.05×、常用值按鈕；控制列上只留一顆按鈕，面板浮在畫面上、
+               不佔版面（影片大小不受影響）。行為在 web/ratectl.js -->
+          <span id="speedCtl"></span>
+          <span class="spacer"></span>
+          <!-- data-en：英文模式的短版字（web/i18n.js；「Backing track」放不進一排） -->
+          <button class="btn" id="trkInst" aria-pressed="true" data-kbd="trackToggle" data-en="Backing">純伴奏</button>
+          <button class="btn" id="trkOrig" aria-pressed="false" data-kbd="trackToggle">原始音軌</button>
+          <!-- ★伴奏的和聲★（2026-10-10，§4.4.3）保留和聲的開關＋和聲靜音時段。
+               放在這一頁是因為「要不要和聲、哪幾秒要消音」得一邊聽一邊決定。
+               視窗在頁尾的 #backingDlg，行為在 editor.js 的 wireBackingDialog。 -->
+          <button class="btn" id="backingBtn" title="伴奏保留和聲、和聲靜音時段">🔇 和聲</button>
+          <span class="spacer"></span>
+          <button class="btn primary" id="applyRender" data-kbd="applyRender">套用並重壓</button>
+          <!-- ★與樣式設定頁同一個位置★（2026-09-14）原本放在頂部導覽列，
+               但樣式頁的那顆在「套用並重壓」旁邊 —— 兩頁位置一致，
+               肌肉記憶才用得上。共用 editor.js 的 wireOpenOutput。
+               只留圖示，說明走 title。-->
+          <button class="btn" id="openOutput">🎬</button>
+        </div>
+        <div id="renderProgress" class="hidden">
+          <div class="row" style="justify-content:space-between">
+            <b id="renderStage"></b><span class="hint" id="renderPct"></span>
+          </div>
+          <div class="bar" style="margin:6px 0"><i id="renderBar" style="width:0%"></i></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ═══════ 下排：波形＋逐字時間軸（滿版，行清單已經移到上排）═══════ -->
+  <section class="card editor-bottom">
+    <!-- ★標題列與批次工具列合併成一列★（2026-09-14 使用者要求把影片放大）
+         這兩列合計 106px **全部是控制項、不是內容**，而影片的寬度是由高度經
+         16:9 反推的 —— 省下的高度會直接變成更大的畫面（實測 600×338 → 790×444）。
+         那段「信心度 < 0.30…」的長說明收進 ⓘ 的說明框，需要時才看。
+         ★選取狀態（#selInfo）要一直看得到★ 不然使用者不知道「整首平移」會動到誰，
+         所以它留在列上、只是換了位置（緊接在標題後面）。 -->
+    <h2 class="tl-head">
+      <!-- ★時間軸區的兩個模式★（2026-10-02，§6.4.18）不另開一頁：影片、行清單、
+           自動存檔、復原全部共用，只有這一區換成「打點面板」。打完點通常會馬上
+           想微調，一鍵就切得回來。行為在 editor.js 的 setTapMode。 -->
+      <span class="tl-mode" role="group" aria-label="時間軸區的模式">
+        <button class="btn" type="button" id="modeTimeline" aria-pressed="true"
+                title="波形＋逐字時間軸：拖曳、微調每個字">時間軸</button>
+        <button class="btn" type="button" id="modeTap" aria-pressed="false"
+                title="聽歌敲空白鍵對齊歌詞：逐句（每句開頭按一下）或逐字（每個字按一下）">🎹 打點</button>
+      </span>
+      <!-- 時間軸模式專用的工具（打點模式時整組隱藏）。display: contents，
+           排版上跟原本一樣是標題列的直接子項。 -->
+      <span class="tl-tools" id="tlTools">
+      <span class="hint" id="selInfo">尚未選取</span>
+      <!-- ★問題跳轉★（2026-10-10，參考 karaoke-gen 的 GapNavigator）
+           紅框、S6 警告的行、有人聲卻沒字幕的地方排成一串，一鍵跳到下一個。
+           行為在 editor.js 的 gotoIssue／renderIssueNav。 -->
+      <span class="tl-issues tl-grp" role="group" aria-label="跳到待確認的地方">
+        <span class="grp-cap">待確認</span>
+        <button class="btn" id="issuePrev" data-kbd="prevIssue" title="跳到上一個待確認的地方">◀</button>
+        <span class="hint" id="issueLabel">—</span>
+        <button class="btn" id="issueNext" data-kbd="nextIssue" title="跳到下一個待確認的地方">▶</button>
+      </span>
+      <span class="spacer"></span>
+      <!-- ★選取那一個字的左右邊界，各自往左／往右推一格★（2026-09-24 使用者要求）
+           原本只有拖曳與 [ ] 兩個鍵，而 [ 只能「往左拉長」、] 只能「往右拉長」，
+           想把字縮短只能用滑鼠拖。一格的毫秒數在 ⌨ 快捷鍵設定裡改；
+           按住 Shift 點＝粗調（與鍵盤相同）。 -->
+      <!-- ★工具列分組★（2026-10-12）原本「左界 ◀▶ 右界 ◀▶ 套用範圍 [選單] ◀ 50 ▶」一字排開，
+           看不出哪幾顆是一組、50 是什麼單位。每組加框與小標，「左界／右界」改叫「起點／終點」，
+           數字後面補上 ms。★不加列★ 這一列的高度就是影片的大小（見 .tl-head 的說明）。 -->
+      <span class="tl-edge tl-grp" role="group" aria-label="調整選取字的起點與終點">
+        <span class="grp-cap">選取的字</span>
+        <!-- ★沒選取時只顯示一句提示★（2026-10-16 impeccable，使用者定案）提示與箭頭疊在同一格、
+             只切換 visibility —— 兩種狀態寬度相同，工具列不會重排（不能變高）。
+             切換在 editor-edit.js 的 renderSelInfo（.tl-edge.empty） -->
+        <span class="edge-stack">
+        <span class="edge-hint">先點下方的字方塊，就能調整起點和終點</span>
+        <span class="edge-ctl">
+        <span class="hint">起點</span>
+        <button class="btn" id="edgeStartLeft" data-kbd="startLeft" title="起點往前（字變長）" disabled>◀</button>
+        <button class="btn" id="edgeStartRight" data-kbd="startRight" title="起點往後（字變短）" disabled>▶</button>
+        <span class="hint">終點</span>
+        <button class="btn" id="edgeEndLeft" data-kbd="endLeft" title="終點往前（字變短）" disabled>◀</button>
+        <button class="btn" id="edgeEndRight" data-kbd="endRight" title="終點往後（字變長）" disabled>▶</button>
+        </span>
+        </span>
+      </span>
+      <span class="tl-grp" role="group" aria-label="整批平移">
+      <!-- data-en：英文模式的短版字（web/i18n.js）—— 英文比中文長約 200px，1920 寬時工具列會折成兩排、影片變小 -->
+      <span class="grp-cap" data-en="Shift">整批平移</span>
+      <label class="hint" title="要平移哪些字">
+        <select id="shiftScope" style="width:auto">
+          <option value="sel" data-en="Words">選取的字</option>
+          <option value="line" data-en="Lines">選取字所在的行</option>
+          <option value="all" data-en="All">整首</option>
+        </select>
+      </label>
+      <span class="row" style="gap:4px">
+        <button class="btn" id="shiftBack" data-kbd="shiftBack" title="整批往前移（範圍看左邊的選單）">◀</button>
+        <input type="number" id="shiftMs" value="50" min="1" max="5000" step="10"
+               style="width:5em" title="每次平移的毫秒數">
+        <span class="hint">ms</span>
+        <button class="btn" id="shiftFwd" data-kbd="shiftFwd" title="整批往後移（範圍看左邊的選單）">▶</button>
+      </span>
+      </span>
+      <!-- ★試聽選取的那幾個字★（2026-09-22 使用者要求）
+           對齊時光看波形分不出「這個字是不是唱在這裡」，能單獨聽那 0.3 秒
+           就一翻兩瞪眼。播完自動停在原處，不會把整首放下去。 -->
+      <span class="tl-grp" role="group" aria-label="試聽與對齊">
+      <button class="btn" id="auditionBtn" data-kbd="audition"
+              title="播放選取範圍的聲音（播放中再按一次就停）">▶ 試聽</button>
+      <button class="btn" id="snapVad" data-kbd="snapVad" title="把行首字對齊到最近的人聲起點" data-en="Snap">依人聲吸附</button>
+      </span>
+      <button class="btn" id="selClear" data-kbd="clearSelection" title="取消選取的字" data-en="Clear">清除選取</button>
+      <!-- ★圖例用頁面自己畫的說明框，不靠 title★（2026-09-29 使用者回報
+           「滑鼠移上去沒有顯示資訊」）瀏覽器原生的 title 提示要停住約一秒才出現，
+           滑鼠稍微一動、或視窗不在前景就不出來，觸控裝置更是完全沒有 —— 而這是
+           時間軸上四種標記的唯一說明。改成滑鼠移上去（或 Tab 聚焦、手機點一下）
+           就立刻顯示。★不可以同時留著 title★ 會疊出兩個提示。 -->
+      <span class="hint tl-legend" tabindex="0" role="button"
+            aria-label="時間軸圖例" aria-describedby="tlLegendTip">ⓘ<span
+            class="tl-legend-tip" id="tlLegendTip" role="tooltip">
+          <b>時間軸圖例</b>
+          <span>⚠ 信心度 &lt; 0.30：待確認</span>
+          <span>⛔ 信心度 &lt; 0.15：很可疑</span>
+          <span>🔒 已鎖定：重新對齊時不會被覆蓋（仍可手動調整；右鍵或雙擊鎖頭解鎖）</span>
+          <span>▬ 字與字之間的藍色連接條：掃字會直接接過去、不會停的小縫（門檻在樣式設定頁「字縫接起來」調整）</span>
+          <span>▼ 頂端的小三角形：逐句打點的位置（🎹 打點模式打的）</span>
+        </span></span>
+      </span>
+      <!-- ★時間軸縮放★（2026-10-04 使用者要求：「某個字那格太小，滑鼠不好點」）
+           －／＋ 一次跳一段，點中間的百分比回到 100%；Ctrl＋滾輪以滑鼠位置為中心縮放。 -->
+      <span class="tl-zoom" role="group" aria-label="時間軸縮放">
+        <button class="btn" id="tlZoomOut" data-kbd="zoomOut" title="時間軸縮小（Ctrl＋滾輪也可以）" aria-label="時間軸縮小">－</button>
+        <button class="btn" id="tlZoomLabel" data-kbd="zoomReset" title="目前的縮放倍率；點一下回到 100%">100%</button>
+        <button class="btn" id="tlZoomIn" data-kbd="zoomIn" title="時間軸放大（Ctrl＋滾輪也可以）" aria-label="時間軸放大">＋</button>
+      </span>
+      <button class="btn" id="undoBtn" data-kbd="undo" style="padding:2px 10px" disabled>↶ 復原</button>
+      <!-- ★快捷鍵設定★（2026-09-24 使用者要求）每顆按鈕都能自訂組合鍵，
+           存在這台電腦的 使用者偏好.yaml。視窗在頁尾的 #kbdDlg。 -->
+      <button class="btn" id="kbdBtn" title="快捷鍵設定：每顆按鈕都能自訂組合鍵" aria-label="快捷鍵設定">⌨</button>
+    </h2>
+    <div class="body" style="padding:0">
+      <!-- .tl-solo：沒有左側行清單的版本（行清單已移到上排），
+           波形因此可以用到整個頁寬 -->
+      <div class="tl-solo" id="tlSolo">
+        <div class="tl-scroll" id="tlScroll">
+          <!-- ★#tlInner 撐出整條時間軸的寬度，畫布只畫看得到的那一段★（2026-10-04）
+               加了縮放之後整首歌可以寬到 28 萬 px，超過 canvas 的上限；畫布改成
+               只有可視寬度的兩倍、跟著捲動換位置（見 editor.js 的 tlCanvasCssWidth）。
+               播放頭、框選層、改字輸入框都用「整條時間軸」的座標，放在它裡面。 -->
+          <div class="tl-inner" id="tlInner">
+          <canvas id="tlCanvas"></canvas>
+          <div id="tlMarquee" class="tl-marquee hidden"></div>
+          <!-- ★播放頭用 div 不用 canvas★（2026-09-14 使用者回報時間軸頁
+               播原始音軌會 lag）。原本是一層與時間軸同寬的 canvas
+               （實測 44794×176 ＝ 790 萬像素），每個 rAF 都 clearRect 整張
+               —— 只為了畫一條 2px 的線。每秒 60 次吃滿合成資源，音訊解碼
+               被排擠就開始斷斷續續；另外兩頁沒有時間軸、沒有這個迴圈，
+               所以只有這一頁會卡。改成 div ＋ transform：只走合成、不觸發
+               重繪。pointer-events:none 讓拖曳事件穿透到底下的 #tlCanvas。 -->
+          <div id="tlPlayhead"></div>
+          <input type="text" id="wordEditInput" class="word-edit hidden" aria-label="修改這個字" spellcheck="false" autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <!-- ═══ 🎹 打點面板（§6.4.18）═══
+           與時間軸畫布同一個位置 —— 切換模式時影片與行清單不動。
+           ★上半是「舞台」★ 固定深色、不跟亮暗主題走（2026-10-02 使用者要求更有質感，
+           參考 KTV_Maker 的逐字打點）：打過的字亮起來、目前要打的字有光圈、還沒打的字
+           淡淡地排在後面，一眼看得出打到哪裡。
+           ★下半是控制列★ 每顆按鈕直接標出目前的快捷鍵（<kbd data-kbd-show>，
+           跟著 ⌨ 快捷鍵設定改）。按鍵都能在「打點模式」群組裡改（data-kbd）。 -->
+      <div class="tap-panel hidden" id="tapPanel">
+        <div class="tap-stage" id="tapStage">
+          <div class="tap-head">
+            <span class="tap-chip strong" id="tapPos"></span>
+            <span class="tap-chip" id="tapModeChip"></span>
+            <span class="tap-chip singer hidden" id="tapSinger"></span>
+            <span class="tap-chip wait hidden" id="tapWaitChip"
+                  title="AI 還沒做逐字對齊：打完點按右下角「✅ 完成打點」才會開始">⏸ 等待打點</span>
+            <span class="tap-count" id="tapMeta"></span>
+            <span class="spacer"></span>
+            <span class="tap-cal" id="tapCalHint"></span>
+          </div>
+          <div class="tap-words" id="tapWords" aria-live="polite"></div>
+          <div class="tap-sub">
+            <span class="tap-next" id="tapNextLine"></span>
+            <span class="tap-hold hidden" id="tapHoldHint">按住中…　放開＝這個字唱完</span>
+          </div>
+          <div class="tap-progress" aria-hidden="true"><i id="tapProgress"></i></div>
+        </div>
+        <!-- 控制列兩列：上列是「動作」＋最右邊的主要按鈕（完成打點／對齊已打點的句子），
+             下列是「設定」。主要按鈕固定在右上 —— 單列自動換行時它會被擠到第二列最左邊 -->
+        <div class="tap-ctrl">
+          <button class="btn tap-hit" type="button" id="tapHit" data-kbd="tapHit"
+                  title="打點：逐句＝在這一句開頭按一下；逐字＝每個字開口時按一下，句末字按住到唱完再放">🎹 敲擊打點 <kbd data-kbd-show="tapHit tapHitAlt"></kbd></button>
+          <button class="btn" type="button" id="tapRedo" data-kbd="tapRedo"
+                  title="從這一句前面開始播，重打這一句（AI 對齊過的歌：逐句模式打完會用模型把這一句重新對一次）">↺ 重打這一句 <kbd data-kbd-show="tapRedo"></kbd></button>
+          <button class="btn" type="button" id="tapBack" data-kbd="tapRewind" title="倒退 5 秒">⏪ 5 秒 <kbd data-kbd-show="tapRewind"></kbd></button>
+          <button class="btn" type="button" id="tapPrev" data-kbd="tapPrevLine" title="上一句">⏮ 上一句 <kbd data-kbd-show="tapPrevLine"></kbd></button>
+          <button class="btn" type="button" id="tapNext" data-kbd="tapNextLine" title="下一句">⏭ 下一句 <kbd data-kbd-show="tapNextLine"></kbd></button>
+          <span class="spacer"></span>
+          <button class="btn primary tap-finish" type="button" id="tapAlign" data-kbd="tapAlign"
+                  title="把逐句打點的句子交給模型對齊（只會改動跟打點差超過 0.3 秒的句子）" disabled>🤖 對齊已打點的句子（0）</button>
+        </div>
+        <div class="tap-ctrl tap-settings">
+          <span class="hint">打點方式</span>
+          <span class="seg tap-seg" id="tapModeSeg" role="group" aria-label="打點方式">
+            <button type="button" data-mode="line" aria-pressed="true"
+                    title="每句開頭按一下，句子裡每個字交給對齊模型（建議）">逐句</button>
+            <button type="button" data-mode="word" aria-pressed="false"
+                    title="每個字按一下；句末字按住到唱完再放開。打下去的字會鎖定">逐字</button>
+          </span>
+          <span class="hint" style="margin-left:8px">聽</span>
+          <span class="seg tap-seg" id="tapTrackSeg" role="group" aria-label="打點時聽的音軌">
+            <button type="button" data-track="original" aria-pressed="true">原始音軌</button>
+            <button type="button" data-track="vocals" aria-pressed="false"
+                    title="人聲分離出來的純人聲：每個字開口的地方最清楚">純人聲</button>
+          </span>
+          <!-- ★速度比照 YouTube：滑軌＋／−，每格 0.05×★（2026-10-05 使用者要求）
+               原本是 0.25／0.5／0.75… 的下拉選單，跳一格就是 0.25 倍，打點時想「再慢一點點」
+               調不到。範圍 0.25–2（與 YouTube 相同），常用值做成按鈕一按就到。
+               ★用 span 不用 label★ label 裡有好幾個控制項時，點文字會被轉給第一個（－ 鍵）。
+               與控制列的速度面板是同一個值（都改 video.playbackRate，見 editor.js 的 wireTapRate）。 -->
+          <span class="hint tap-field tap-rate" role="group" aria-label="打點時的播放速度">速度
+            <button type="button" class="btn rate-step" id="tapRateDown"
+                    title="放慢 0.05×" aria-label="放慢 0.05 倍">−</button>
+            <input type="range" id="tapRate" min="0.25" max="2" step="0.05" value="1"
+                   aria-label="播放速度（0.25–2 倍，每格 0.05）">
+            <button type="button" class="btn rate-step" id="tapRateUp"
+                    title="加快 0.05×" aria-label="加快 0.05 倍">＋</button>
+            <output id="tapRateVal" class="rate-val">1.00×</output>
+            <span class="seg tap-seg rate-presets" id="tapRatePresets">
+              <button type="button" data-rate="0.5">0.5</button>
+              <button type="button" data-rate="0.75">0.75</button>
+              <button type="button" data-rate="1" title="正常速度">1.0 正常</button>
+              <button type="button" data-rate="1.25">1.25</button>
+              <button type="button" data-rate="1.5">1.5</button>
+              <button type="button" data-rate="2">2.0</button>
+            </span>
+          </span>
+          <label class="hint tap-field" title="按鍵比聲音晚多少（反應時間＋耳機的聲音延遲），記下的時間會先扣掉這個值">延遲
+            <input type="number" id="tapLatency" min="0" max="800" step="10"> ms
+          </label>
+          <button class="btn" type="button" id="tapCalibrate"
+                  title="跟著節拍器按 12 下，自動量出延遲（換耳機要重新校準）">🎯 校準</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- 逐字色塊的右鍵選單（§7.3 拆字／合字／聲部指定）。
+     JS 動態定位到游標處，點別的地方就收起來。 -->
+<div id="ctxMenu" class="ctx hidden">
+  <div class="ctx-head" id="ctxTitle"></div>
+  <button type="button" data-act="lock">🔒 鎖定（重新對齊時保留）</button>
+  <button type="button" data-act="unlock">🔓 解鎖</button>
+  <div class="ctx-sep"></div>
+  <button type="button" data-act="split">✂ 拆成兩個（時間平分）</button>
+  <button type="button" data-act="merge">⇥ 與後一個字合併</button>
+  <div class="ctx-sep"></div>
+  <div class="ctx-head">指定聲部</div>
+  <button type="button" data-act="singer:M">👨 男聲</button>
+  <button type="button" data-act="singer:F">👩 女聲</button>
+  <button type="button" data-act="singer:MF">👥 合唱</button>
+  <button type="button" data-act="singer:">— 清除聲部</button>
+</div>
+
+<!-- 行清單專用的右鍵選單：一次指定**整行**的聲部。
+     ★沒有它就得 Ctrl 逐字點★ 一首歌三十行、每行十幾個字，要點幾百次；
+     而聲部本來就是「這句是誰唱的」，行級才是自然的操作單位。
+     ★行級也是唯一兩條渲染路徑都吃的那一個★ 見 editor.js 的
+     syncLineSingers()：描邊跟著掃的主題（經典 KTV）只認 line.singer。 -->
+<div id="lineCtx" class="ctx hidden">
+  <div class="ctx-head" id="lineCtxTitle"></div>
+  <button type="button" data-act="singer:M">👨 男聲</button>
+  <button type="button" data-act="singer:F">👩 女聲</button>
+  <button type="button" data-act="singer:MF">👥 合唱</button>
+  <button type="button" data-act="singer:">— 清除聲部</button>
+  <!-- 清除打點（2026-10-02）：只在選取的行有打點時出現；不動字的時間 -->
+  <div class="ctx-sep"></div>
+  <button type="button" data-act="clearTap">🎹 清除打點</button>
+  <!-- 刪除行（2026-10-02 使用者要求）：可以 Ctrl＋Z 復原，所以不再問一次 -->
+  <button type="button" data-act="delete" class="danger">🗑 刪除這一行</button>
+</div>
+
+<!-- aria-live：成功、錯誤的通知螢幕閱讀器也聽得到（2026-10-17 harden；錯誤另加 role=alert，見 common.js 的 toast） -->
+<div id="toasts" role="status" aria-live="polite"></div>
+<audio id="audioInst" preload="auto"></audio>
+<audio id="audioOrig" preload="auto"></audio>
+<!-- 純人聲：打點模式選了才載入（見 editor.js 的 ensureVocalTrack） -->
+<audio id="audioVocal" preload="none"></audio>
+
+<!-- 打點的延遲校準（§6.4.18）：跟著節拍器按 12 下 -->
+<dialog id="tapCalDlg" class="dlg" aria-labelledby="tapCalDlgTitle">
+  <h3 id="tapCalDlgTitle">🎹 延遲校準</h3>
+  <ul class="hint tips">
+    <li>會播 12 下「嗒」，請戴<b>平常打點用的耳機</b>，<b>跟著按空白鍵</b>（前 2 下不算）。</li>
+    <li>算出的延遲會在打點時自動扣掉；換耳機要重新校準。</li>
+  </ul>
+  <p class="tap-cal-status" id="tapCalStatus"></p>
+  <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+    <button class="btn" type="button" id="tapCalCancel">取消</button>
+    <button class="btn" type="button" id="tapCalStart">開始</button>
+    <button class="btn primary hidden" type="button" id="tapCalApply">套用</button>
+  </div>
+</dialog>
+
+<!-- ★伴奏的和聲★（2026-10-10，規格書 §4.4.3）存進這首歌的 spec（keep_backing／
+     backing_mute）。★兩個都屬於 S4★ 存好之後按「套用並重壓」重新做伴奏才聽得到，
+     歌詞與時間一個都不動。 -->
+<dialog id="backingDlg" class="dlg" aria-labelledby="backingTitle">
+  <h3 id="backingTitle">🔇 伴奏的和聲</h3>
+  <label class="row" style="gap:8px">
+    <input type="checkbox" id="bkKeep"> <b>伴奏保留和聲</b>
+  </label>
+  <p class="hint" style="margin:4px 0 0">只拿掉主唱、留著和聲（台灣 KTV 伴奏的常見做法）。</p>
+  <p class="hint warn hidden" id="bkModelWarn">⚠ 「主唱／和聲分離」模型還沒下載 —— 請先到「設定」頁下載（約 900 MB）。</p>
+  <h4 style="margin:14px 0 4px">和聲靜音的時段</h4>
+  <ul class="hint tips" style="margin:0">
+    <li>和聲裡聽得到主唱的影子、或某段不想要和聲時，只把那幾秒的<b>和聲</b>消音，伴奏照常。</li>
+    <li>時間寫成 1:23.4 或 83.4（秒）；⏱ 填入目前播放的位置。</li>
+  </ul>
+  <div id="bkList" class="bk-list"></div>
+  <p class="hint" id="bkEmpty">（沒有）</p>
+  <button class="btn" type="button" id="bkAdd">＋ 從目前位置加一段（5 秒）</button>
+  <p class="hint warn" id="bkMsg" aria-live="polite"></p>
+  <p class="hint">存好之後按「套用並重壓」重新做伴奏才聽得到（只重做伴奏，歌詞時間不動）。</p>
+  <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px">
+    <button class="btn" type="button" id="bkCancel">取消</button>
+    <button class="btn primary" type="button" id="bkSave">儲存</button>
+  </div>
+</dialog>
+
+<!-- 草稿復原對話框 -->
+<dialog id="draftDlg" class="dlg" aria-labelledby="draftDlgTitle">
+  <h3 id="draftDlgTitle">偵測到未套用的變更</h3>
+  <p class="hint" id="draftDlgMsg">這首歌有上次沒有套用完的編輯草稿，要復原嗎？</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" type="button" id="draftDiscard">捨棄，用伺服器版本</button>
+    <button class="btn primary" type="button" id="draftRestore">復原草稿</button>
+  </div>
+</dialog>
+
+<!-- 多分頁衝突對話框 -->
+<dialog id="conflictDlg" class="dlg" aria-labelledby="conflictDlgTitle">
+  <h3 id="conflictDlgTitle">另一個分頁已修改這首歌的字幕</h3>
+  <p class="hint">要保留伺服器上的版本，還是用你這份覆蓋過去？</p>
+  <div class="row" style="justify-content:flex-end;margin-top:14px">
+    <button class="btn" type="button" id="conflictReload">重新載入伺服器版本</button>
+    <button class="btn danger" type="button" id="conflictOverwrite">以我這份覆蓋</button>
+  </div>
+</dialog>
+
+<!-- 快捷鍵設定（2026-09-24）。內容由 editor.js 的 renderKbdList() 依
+     web/shortcuts.js 的 ACTIONS 產生 —— 動作清單只有那一份，這裡不抄。 -->
+<dialog id="kbdDlg" class="dlg kbd-dlg" aria-labelledby="kbdTitle">
+  <h3 id="kbdTitle">⌨ 快捷鍵設定</h3>
+  <p class="hint">點「變更」後按下想要的組合鍵（Esc 取消）。設定存在這台電腦。</p>
+  <div class="kbd-steps">
+    <label>推一格 <input type="number" id="kbdFine" min="1" max="5000" step="1"> 毫秒</label>
+    <label>按住 Shift <input type="number" id="kbdCoarse" min="1" max="5000" step="1"> 毫秒</label>
+    <span class="hint">「調整選取的字」那幾項適用；按鈕也一樣，Shift＋點＝粗調</span>
+  </div>
+  <div class="dlg-body kbd-list" id="kbdList"></div>
+  <p class="hint warn kbd-msg" id="kbdMsg" aria-live="polite"></p>
+  <div class="row kbd-foot">
+    <button class="btn" type="button" id="kbdResetAll">全部恢復內建</button>
+    <span class="row" style="gap:8px">
+      <button class="btn" type="button" id="kbdCancel">取消</button>
+      <button class="btn primary" type="button" id="kbdSave">儲存</button>
+    </span>
+  </div>
+</dialog>
+
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/editor.js"></script>
+</body>
+</html>

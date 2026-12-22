@@ -1,0 +1,56 @@
+# 字型版本鎖定清單（規格書 §8.1「預覽即所見」）
+#
+# ★字型檔本身不入 git★（見 .gitignore）。這份清單負責鎖版本：
+#   換一台電腦、重新下載後比對 sha256，相同才保證瀏覽器預覽與最終
+#   壓制的斷行、字寬、字距完全一致 —— 那正是「預覽即所見」的前提。
+#
+# 本檔由 scripts/fetch_fonts.py 產生，不要手改。
+# 重新取得：uv run python scripts/fetch_fonts.py --all
+# 授權：全部為 SIL Open Font License 1.1，詳見 授權說明.md
+
+fonts:
+  - file: "Cubic11-Regular.ttf"
+    sha256: "0193f5f033612496df6b45ee92ac3b335bc6a5a24ff95da55ca87b33e57dcf62"
+    bytes: 2773732
+  - file: "GenSekiGothic2TW-Bold.otf"
+    sha256: "911bc231c346f1e377796ccd1b85959184a547d1fce356da882a2f1abb9bfaa4"
+    bytes: 15017684
+  - file: "Iansui-Regular.ttf"
+    sha256: "7f1aa62e9dcbf40d0ce41a5d3f1e5ea602e66c295778ac6fefb6b84d8ed08bd5"
+    bytes: 9447424
+  - file: "JasonHandwriting2-Medium.ttf"
+    sha256: "a9722fc9deb515b1de57b4f59ec38f3cfcf64cd329a1ce32cbb3b8d1b36f1d90"
+    bytes: 21892788
+  - file: "JasonHandwriting3-SemiBold.ttf"
+    sha256: "ba1aa3ed98e98f1dbb02f22ecc9adbef01399d5a017e36f25405391e39b8930f"
+    bytes: 16443940
+  - file: "JasonHandwriting5p-Medium.ttf"
+    sha256: "3f5ec64a80fb4b748358547bafe362c4135a45650195746b27945c117c2b62d7"
+    bytes: 7052572
+  - file: "jfOpenHuninn-Regular.ttf"
+    sha256: "9d5bf4932d31fe94c18cd8cfddc98bc1b14ce10f4e354c682179db290a99c825"
+    bytes: 4911464
+  - file: "LXGWMarkerGothic-Regular.ttf"
+    sha256: "9a1e46379442856b9fc64de1d9bd4120903780990e28d99fd6415cadee78a47d"
+    bytes: 3179616
+  - file: "LXGWWenKaiTC-Medium.ttf"
+    sha256: "94ca2870022fb8e4f90e2887524603690598142d17b620dfae318f1818ba8e17"
+    bytes: 15025056
+  - file: "NotoSansTC-Black.otf"
+    sha256: "8d0b82a379fac186ea5ec7ebf00828a5e58c32b3a5a917298f768299707d076d"
+    bytes: 17796428
+  - file: "NotoSansTC-Bold.otf"
+    sha256: "3ee160e5015106e3ec1a394301df54fa9bbbf8a251519984aec5c0abc50840c0"
+    bytes: 17000768
+  - file: "NotoSansTC-Regular.otf"
+    sha256: "dce08bd4fd91aa8aa76ed8fea4b694c2dfb8550f67871e326843212ddbeb88b4"
+    bytes: 16435884
+  - file: "NotoSerifTC-Bold.otf"
+    sha256: "a4441a76dbf56719600c5dcbd5b5e5a068a20944cc41c959487a657133576ee6"
+    bytes: 25520284
+  - file: "NotoSerifTC-Regular.otf"
+    sha256: "234301038e76e7c35c43113785024700c4e4fe7bdce1d1fbbc42fca7e6683798"
+    bytes: 24541904
+  - file: "Xiaolai-Regular.ttf"
+    sha256: "e2f68daf0e72777a8cf58bc83de1b98634b251e537ddbfca24b0ae50d1802da2"
+    bytes: 22220806

@@ -1,0 +1,833 @@
+<!doctype html>
+<!--
+  使用說明書（2026-10-23；同日擴寫成完整版）：中文／英文兩種語言寫在同一頁，右上角切換（web/help.js）。
+  ★兩種語言都要寫★ 每一段都是成對的 <div class="zh">／<div class="en">，test_help.py 會檢查兩邊的章節數一樣、
+  目錄＝章節、手冊引用的按鈕名稱在介面上真的存在。
+  截圖在 web/help/*.webp，用 8757 沙盒（暗色主題、1366 寬）拍的；介面本身只有中文，英文版看的也是同一張圖。
+  ★內容以程式與規格書為準★ 改了按鈕名稱、預設值、快捷鍵，這裡要跟著改。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用說明 — KTV 影片製作</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230a0f1c'/><rect x='13' y='6' width='6' height='11' rx='3' fill='%23d9b45a'/><path d='M10.5 15a5.5 5.5 0 0 0 11 0' fill='none' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/><path d='M16 20.5V25' stroke='%23d9b45a' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/i18n-boot.js"></script>
+</head>
+<body data-page="help" data-lang="zh">
+
+<header class="topbar">
+  <span class="brand">KTV 影片製作</span>
+  <nav>
+    <a href="/">製作</a>
+    <a href="/editor.html">樣式設定</a>
+    <a href="/timeline.html">字幕時間軸</a>
+    <a href="/queue.html">批次佇列</a>
+    <a href="/settings.html">設定</a>
+  </nav>
+  <span class="spacer"></span>
+  <!-- 介面語言（2026-10-29，web/i18n.js）：translate="no" ＝ 選項名稱本身不翻 -->
+  <!-- 贊助（2026-12-07，使用者從示意版本選 E）：中文介面連 Portaly、英文介面連 Ko-fi —— 網址只寫在 i18n.js 的 SPONSOR_URL，
+       由它依語言填 href；手機寬度只留杯子圖示（app.css .sponsor-link） -->
+  <a class="btn sponsor-link" target="_blank" rel="noopener" aria-label="請我喝咖啡" title="所有功能都免費，贊助純屬心意（另開贊助頁）"><svg class="sp-cup" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2"/><path d="M10 2v2"/><path d="M14 2v2"/></svg><span class="sp-txt">請我喝咖啡</span></a>
+  <select class="btn lang-select" aria-label="語言 Language" title="語言 Language" translate="no"><option value="zh">繁體中文</option><option value="en">English</option></select>
+  <a class="btn help-link" href="/help.html" aria-current="page" title="使用說明">使用說明</a>
+  <button class="btn" id="themeToggle" title="切換亮／暗主題">◐</button>
+</header>
+
+<div class="help-wrap" role="main">
+
+  <!-- 目錄（寬螢幕固定在左邊；窄螢幕排在最上面） -->
+  <nav class="help-toc" aria-label="目錄 Contents">
+    <div class="help-lang" role="group" aria-label="語言 Language">
+      <button type="button" class="btn" data-setlang="zh" aria-pressed="true">中文</button>
+      <button type="button" class="btn" data-setlang="en" aria-pressed="false">English</button>
+    </div>
+    <ol>
+      <li><a href="#overview"><span class="zh">這是什麼</span><span class="en">What it does</span></a></li>
+      <li><a href="#install"><span class="zh">安裝與啟動</span><span class="en">Install &amp; launch</span></a></li>
+      <li><a href="#quickstart"><span class="zh">五分鐘做出第一首</span><span class="en">Quick start</span></a></li>
+      <li><a href="#tour"><span class="zh">第一次使用導覽</span><span class="en">First-run tour</span></a></li>
+      <li><a href="#make"><span class="zh">製作頁逐項說明</span><span class="en">The Make page</span></a></li>
+      <li><a href="#lyrics"><span class="zh">歌詞與合唱聲部</span><span class="en">Lyrics &amp; duet parts</span></a></li>
+      <li><a href="#progress"><span class="zh">製作過程與進度</span><span class="en">Progress</span></a></li>
+      <li><a href="#jobs"><span class="zh">做過的歌</span><span class="en">Your songs</span></a></li>
+      <li><a href="#queue"><span class="zh">批次製作</span><span class="en">Batch making</span></a></li>
+      <li><a href="#style"><span class="zh">樣式設定</span><span class="en">Style editor</span></a></li>
+      <li><a href="#timeline"><span class="zh">字幕時間軸</span><span class="en">Lyric timeline</span></a></li>
+      <li><a href="#tap"><span class="zh">打點模式</span><span class="en">Tap mode</span></a></li>
+      <li><a href="#keys"><span class="zh">鍵盤快捷鍵</span><span class="en">Keyboard shortcuts</span></a></li>
+      <li><a href="#output"><span class="zh">成品與輸出</span><span class="en">Final video</span></a></li>
+      <li><a href="#settings"><span class="zh">設定</span><span class="en">Settings</span></a></li>
+      <li><a href="#faq"><span class="zh">常見問題</span><span class="en">FAQ</span></a></li>
+      <li><a href="#glossary"><span class="zh">名詞解釋</span><span class="en">Glossary</span></a></li>
+      <li><a href="#license"><span class="zh">授權與注意事項</span><span class="en">Licenses</span></a></li>
+    </ol>
+  </nav>
+
+  <article class="help-body">
+    <h1><span class="zh">使用說明</span><span class="en">User Guide</span></h1>
+    <p class="help-lead zh">把手上的歌（音樂檔、影片檔或線上影片連結）做成能切換伴奏、有逐字變色歌詞的 KTV 影片。全部在你自己的電腦上做，不用帳號。</p>
+    <p class="help-lead en">Turn your songs (audio files, video files or online video links) into karaoke videos with a switchable backing track and word-by-word highlighted lyrics. Everything runs on your own computer — no account needed.</p>
+    <p class="help-note en">The app's interface is in Traditional Chinese. This guide quotes each button's Chinese label in 「brackets」 so you can match it on screen.</p>
+
+    <!-- ═══════════ 這是什麼 ═══════════ -->
+    <section id="overview">
+      <h2><span class="zh">這是什麼</span><span class="en">What it does</span></h2>
+      <div class="zh">
+        <p>做出來的影片有兩條音軌：<b>純伴奏</b>（把人聲拿掉）與<b>原始音軌</b>，在播放器裡就能切換；畫面上的歌詞會像錢櫃、好樂迪那樣一個字一個字變色，前奏有歌名卡、間奏結束前有倒數提示燈。</p>
+        <p>有兩種製作方式：</p>
+        <ul>
+          <li><b>極速雙音軌</b>：只做伴奏、不加字幕。適合原片已經有歌詞的 MV，幾分鐘就好。</li>
+          <li><b>完整 KTV</b>：分離人聲 → 找歌詞 → 讓每個字對上歌聲 → 加上逐字變色字幕。一首歌大約要幾分鐘到幾十分鐘，視電腦而定。</li>
+        </ul>
+        <p>一首歌從頭到尾是這樣走的：<b>製作頁</b>選歌、按開始 → 等 AI 做完（可以離開去做別的事）→ 到<b>樣式設定</b>調字幕外觀、到<b>字幕時間軸</b>聽一遍、修正時間 → 按<b>產生成品</b>壓出影片。調樣式、改時間都不會重跑 AI。</p>
+        <p>除了上網找歌詞、下載線上影片與第一次下載 AI 模型，其他都不用連網。</p>
+      </div>
+      <div class="en">
+        <p>Each video has two audio tracks — a <b>backing track</b> (vocals removed) and the <b>original</b> — that you can switch in your video player. The lyrics light up word by word like in a karaoke bar, with a title card during the intro and count-in lights before each verse.</p>
+        <p>There are two ways to make a video:</p>
+        <ul>
+          <li><b>Fast dual-track</b> (「極速雙音軌」): backing track only, no lyrics added. Good for music videos that already show lyrics. Takes a few minutes.</li>
+          <li><b>Full karaoke</b> (「完整 KTV」): separates the vocals, finds the lyrics, lines every word up with the singing and adds highlighted subtitles. Takes from a few minutes to tens of minutes per song, depending on your computer.</li>
+        </ul>
+        <p>The whole journey: pick a song on the <b>Make</b> page and start → wait for the AI (you can leave and do something else) → adjust the look on the <b>Style</b> page and check the timing on the <b>Lyric timeline</b> → press <b>Render</b> (「產生成品」). Changing the style or timing never re-runs the AI.</p>
+        <p>Apart from looking up lyrics, downloading online videos and downloading the AI models the first time, everything works offline.</p>
+      </div>
+    </section>
+
+    <!-- ═══════════ 安裝與啟動 ═══════════ -->
+    <section id="install">
+      <h2><span class="zh">安裝與啟動</span><span class="en">Install &amp; launch</span></h2>
+      <div class="zh">
+        <h3>電腦需求</h3>
+        <ul>
+          <li>Windows 10／11。有 NVIDIA 顯示卡會快很多（建議 6 GB 以上顯示卡記憶體）；沒有也能用，改用 CPU，只是比較慢。</li>
+          <li>硬碟空間：程式與執行環境約 3–6 GB、AI 模型約 2–5 GB；每首歌的工作資料與成品另外幾百 MB。</li>
+        </ul>
+        <h3>第一次安裝</h3>
+        <ol>
+          <li>到 GitHub 下載 ZIP，解壓縮到一個資料夾（路徑可以有中文）。</li>
+          <li>雙擊 <code>ktv-studio.bat</code>。第一次會問要不要安裝 Python 套件管理工具 uv，按 Y；接著會自動準備執行環境（有 NVIDIA 顯示卡就裝 GPU 版，沒有就裝 CPU 版），第一次要等比較久。</li>
+          <li>準備好後瀏覽器會自動打開 <code>http://127.0.0.1:8756</code>。</li>
+          <li>到「設定」頁的<b>環境檢查</b>，按「全部補齊」，把還缺的工具與 AI 模型一次下載好（第一次約 2–5 GB）。</li>
+        </ol>
+        <h3>之後每次使用</h3>
+        <ul>
+          <li>雙擊同一個 <code>ktv-studio.bat</code>。那個黑色視窗就是程式本體：<b>關掉它就是關閉程式</b>（正在做的歌會停下來，下次打開會問你要不要接著做）。</li>
+          <li>瀏覽器分頁可以關掉再開，不影響製作；網址一樣是 <code>http://127.0.0.1:8756</code>。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <h3>Requirements</h3>
+        <ul>
+          <li>Windows 10 / 11. An NVIDIA graphics card makes it much faster (6 GB of video memory or more recommended); without one it runs on the CPU, just more slowly.</li>
+          <li>Disk space: about 3–6 GB for the app and its runtime, 2–5 GB for AI models, plus a few hundred MB per song for work files and output.</li>
+        </ul>
+        <h3>First install</h3>
+        <ol>
+          <li>Download the ZIP from GitHub and unzip it into any folder.</li>
+          <li>Double-click <code>ktv-studio.bat</code>. The first time, it asks to install the uv package manager — press Y. It then sets everything up (the GPU build if you have an NVIDIA card, otherwise the CPU build); the first run takes a while.</li>
+          <li>When it is ready your browser opens <code>http://127.0.0.1:8756</code>.</li>
+          <li>Open the Settings page (「設定」), find <b>Environment check</b> (「環境檢查」) and press 「全部補齊」 (Install all) to download the missing tools and AI models in one go (about 2–5 GB the first time).</li>
+        </ol>
+        <h3>Every time after that</h3>
+        <ul>
+          <li>Double-click the same <code>ktv-studio.bat</code>. The black console window is the app itself: <b>closing it quits the app</b> (a song in progress stops, and you are asked whether to resume next time).</li>
+          <li>You can close and reopen the browser tab freely; production keeps going. The address is always <code>http://127.0.0.1:8756</code>.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="/static/help/settings-env.webp" width="646" height="310" loading="lazy"
+             alt="設定頁的環境檢查：每一項都打勾表示可以開始製作 / Environment check on the Settings page — all items ticked means you are ready">
+        <figcaption><span class="zh">環境檢查：全部打勾就可以開始製作；缺的項目旁邊會有下載按鈕。</span><span class="en">Environment check: when everything is ticked you are ready; missing items get a download button.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 五分鐘做出第一首 ═══════════ -->
+    <section id="quickstart">
+      <h2><span class="zh">五分鐘做出第一首</span><span class="en">Quick start</span></h2>
+      <div class="zh">
+        <p>第一次用，其他都不用動，照這幾步就好：</p>
+        <ol class="help-steps">
+          <li>到<b>製作</b>頁，「製作模式」維持「完整 KTV」。</li>
+          <li>在「輸入來源」按「選擇檔案…」選一首歌，或把 YouTube 連結貼進框裡按 Enter。</li>
+          <li>「歌詞來源」維持「自動線上搜尋」。找不到的話，自己複製一份歌詞貼進去最準。</li>
+          <li>按「開始製作」。下方進度區會一步一步打勾；可以去做別的事。</li>
+          <li>做好後（狀態變成「預覽好了」）到<b>字幕時間軸</b>，按「▶ 快速檢查」把沒把握的幾行聽一遍。</li>
+          <li>沒問題就按「產生成品」，影片會出現在專案資料夾的 <code>輸出</code>。</li>
+        </ol>
+      </div>
+      <div class="en">
+        <p>For your first song, leave everything else at its default and just do this:</p>
+        <ol class="help-steps">
+          <li>On the <b>Make</b> page, keep the mode on 「完整 KTV」 (Full karaoke).</li>
+          <li>Under input (「輸入來源」), press 「選擇檔案…」 to pick a song, or paste a YouTube link and press Enter.</li>
+          <li>Keep lyrics on 「自動線上搜尋」 (search online). If nothing is found, pasting your own copy of the lyrics is the most accurate.</li>
+          <li>Press 「開始製作」 (Start). The progress area ticks off each step; feel free to do something else.</li>
+          <li>When the status says 「預覽好了」 (preview ready), open the <b>Lyric timeline</b> and press 「▶ 快速檢查」 (Quick check) to listen to the few lines the AI was unsure about.</li>
+          <li>Press 「產生成品」 (Render). The video appears in the <code>輸出</code> (output) folder inside the app folder.</li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ═══════════ 導覽 ═══════════ -->
+    <section id="tour">
+      <h2><span class="zh">第一次使用導覽</span><span class="en">First-run tour</span></h2>
+      <div class="zh">
+        <p>每一頁第一次打開時，畫面會變暗、一次亮出一個地方說明它在做什麼。按「下一個」（或 → 鍵）往下看，「上一個」（或 ← 鍵）回去，「略過導覽」（或 Esc）直接關掉。導覽開著時畫面上的按鈕點不到，不會誤按。</p>
+        <p>看過就不會再自己跳出；想再看一次，到「設定」頁的<b>使用導覽</b>按「↻ 重新看各頁的導覽」。「看過了」是記在這台電腦的瀏覽器裡，換電腦或清掉瀏覽器資料會再跑一次。</p>
+      </div>
+      <div class="en">
+        <p>The first time you open each page, the screen dims and highlights one area at a time with a short explanation. Press 「下一個」 (Next, or →) to continue, 「上一個」 (Back, or ←) to go back, or 「略過導覽」 (Skip, or Esc) to close it. While the tour is open the page underneath can't be clicked, so nothing is pressed by accident.</p>
+        <p>It won't pop up again; to replay it, go to <b>Tour</b> (「使用導覽」) on the Settings page and press 「↻ 重新看各頁的導覽」. "Seen" is remembered by this browser, so a new computer or cleared browser data shows it again.</p>
+      </div>
+      <figure>
+        <img src="/static/help/tour.webp" width="1348" height="724" loading="lazy"
+             alt="製作頁的導覽：亮出「輸入來源」並在旁邊說明 / The tour highlighting the input area on the Make page">
+        <figcaption><span class="zh">導覽一次亮一個地方，旁邊寫著這裡做什麼。</span><span class="en">The tour highlights one area at a time and explains it.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 製作頁逐項說明 ═══════════ -->
+    <section id="make">
+      <h2><span class="zh">製作頁逐項說明</span><span class="en">The Make page</span></h2>
+      <figure>
+        <img src="/static/help/make.webp" width="1348" height="724" loading="lazy"
+             alt="製作頁：左邊是設定，右邊是字幕預覽與開始製作 / The Make page: settings on the left, preview and Start on the right">
+        <figcaption><span class="zh">製作頁：左邊由上往下填，右邊預覽目前選的字幕樣式。</span><span class="en">The Make page: fill in the left side from top to bottom; the right side previews the chosen subtitle style.</span></figcaption>
+      </figure>
+      <div class="zh">
+        <p>左邊分成<b>基本設定</b>（永遠攤開）與<b>進階設定</b>（收起來，一般不用動）。每一項都有預設值，不懂的就不用改。</p>
+        <h3>1. 製作模式</h3>
+        <p>「極速雙音軌」只分離人聲、做伴奏，不加字幕；「完整 KTV」會加上逐字變色歌詞。選極速時，歌詞、語言、字幕樣式這些用不到的卡片會收起來。</p>
+        <h3>2. 輸入來源</h3>
+        <ul>
+          <li>「選擇檔案…」：可以一次選很多首（mp3、m4a、flac、wav、mp4、mkv… 常見音樂與影片格式都可以）。</li>
+          <li>「選擇資料夾…」：把整個資料夾裡的歌都加進來。同資料夾裡跟歌同名的 .lrc／.txt 歌詞檔會自動配對。</li>
+          <li>貼連結：支援 YouTube、Bilibili 等網站，貼上後按 Enter 或「加入」。可以選「影片」或「只要音樂」，以及下載畫質（預設 1080p，影片沒有這個畫質時會取最接近的）。</li>
+          <li>加進來的每一首會列在下面，可以逐首修正歌名、歌手（AI 從檔名猜的，猜錯會影響找歌詞），也可以逐首貼不同的歌詞（「📝 貼歌詞」）。</li>
+        </ul>
+        <h3>3. 歌詞來源</h3>
+        <p>「自動線上搜尋」「自備歌詞檔」「AI 聽寫」三選一，詳見下一節<a href="#lyrics">歌詞與合唱聲部</a>。</p>
+        <h3>4. 效能檔位</h3>
+        <table>
+          <thead><tr><th>檔位</th><th>人聲分離</th><th>適合</th></tr></thead>
+          <tbody>
+            <tr><td>極速</td><td>最快，伴奏可能聽得到一點人聲殘影</td><td>電腦比較慢、或先試試看</td></tr>
+            <tr><td><b>平衡（預設）</b></td><td>乾淨，一般聽不出殘留</td><td>絕大多數情況</td></tr>
+            <tr><td>旗艦</td><td>再乾淨一點點，但要好幾倍時間</td><td>很在意伴奏品質、時間充裕</td></tr>
+          </tbody>
+        </table>
+        <p>卡片上會寫各檔位用的模型名稱與預估時間。「SDR 是什麼？」點開有說明（人聲分離的乾淨程度，越大越好）。</p>
+        <h3>5. 語言</h3>
+        <p>預設「自動偵測」。<b>台語歌一定要手動選「台語」</b>（自動偵測認不出台語，常見症狀是第一句跑到前奏）；粵語歌選「粵語」也會準一些。也可以指定國語、英語、日語、韓語。</p>
+        <h3>6. 字幕樣式</h3>
+        <p>挑一個主題（經典 KTV、經典金黃、傳統卡拉OK、現代簡約… 以及你自己存的主題）。卡片上的「歌詞範例」就是實際的樣子。細節到<a href="#style">樣式設定</a>頁邊看邊調。</p>
+        <h3>7. 背景</h3>
+        <p>只有<b>純音訊</b>來源（mp3 這類沒有畫面的檔）才用得到。可以選動態效果（呼吸、背景推移、黑膠唱片、音樂頻譜、流動漸層、散景光點、星空閃爍、霓虹格線）、風景照輪播（世界風景：亞洲／歐洲／美洲／非洲／大洋洲、台灣風景）、靜態底圖，或「🗂 自訂圖片或影片…」。有專輯封面的歌也可以顯示封面。下方的配色可以改背景的顏色。</p>
+        <h3>8. 原片字幕</h3>
+        <p>原片（MV）畫面上已經燒死歌詞時，會跟 KTV 字幕疊在一起。「原樣保留」不處理；「模糊字幕帶」把畫面下方一條模糊掉；「整格模糊」整個畫面都糊掉。模糊的範圍與強度到樣式設定頁調。</p>
+        <h3>進階設定</h3>
+        <ul>
+          <li><b>運算裝置</b>：「自動」（有 NVIDIA 用 GPU）、「強制 GPU」、「強制 CPU」。</li>
+          <li><b>伴奏</b>：「不保留和聲（預設）」或「保留和聲」（把原曲的和聲加回伴奏，台灣 KTV 常見做法）。「用主唱對齊」實測跟不勾差不多，預設不勾。</li>
+          <li><b>KTV 特效</b>：進歌提示燈（符號／數字／關閉）、前奏資訊卡（歌名、歌手、作詞作曲）、雙行顯示。</li>
+          <li><b>AI 模型</b>：人聲分離、語音辨識、歌詞對齊三類可以自由搭配；一般跟著效能檔位就好。</li>
+          <li><b>輸出設定</b>：容器（MKV 推薦，可切音軌；MP4 相容性最好但多數播放器不給切軌）、音軌順序（打開時先播哪一條）、解析度（預設跟原片一樣）、輸出資料夾。</li>
+        </ul>
+        <p>都好了按右下角的<b>「開始製作」</b>。按不下去時，按鈕下方會寫原因（例如「請先選擇至少一個檔案」）。</p>
+      </div>
+      <div class="en">
+        <p>The left side has <b>Basic settings</b> (always open) and <b>Advanced settings</b> (「進階設定」, collapsed and rarely needed). Everything has a default; leave anything you are unsure about.</p>
+        <h3>1. Mode (「製作模式」)</h3>
+        <p>「極速雙音軌」 only separates the vocals and makes a backing track, with no subtitles. 「完整 KTV」 adds word-by-word lyrics. In fast mode the lyrics, language and style cards fold away because they are not used.</p>
+        <h3>2. Input (「輸入來源」)</h3>
+        <ul>
+          <li>「選擇檔案…」 (files): pick one or many songs (mp3, m4a, flac, wav, mp4, mkv and other common formats).</li>
+          <li>「選擇資料夾…」 (folder): adds every song in a folder. Lyrics files (.lrc / .txt) with the same name as a song are matched automatically.</li>
+          <li>Links: YouTube, Bilibili and similar sites — paste and press Enter or 「加入」. Choose video or audio only (「只要音樂」) and the download quality (1080p by default; the closest available quality is used).</li>
+          <li>Each added song is listed below. You can correct its title and artist (guessed from the file name — a wrong guess affects the lyrics search) and paste different lyrics per song (「📝 貼歌詞」).</li>
+        </ul>
+        <h3>3. Lyrics (「歌詞來源」)</h3>
+        <p>Search online, use your own lyrics file, or AI transcription — see <a href="#lyrics">Lyrics &amp; duet parts</a>.</p>
+        <h3>4. Performance (「效能檔位」)</h3>
+        <table>
+          <thead><tr><th>Level</th><th>Vocal separation</th><th>Best for</th></tr></thead>
+          <tbody>
+            <tr><td>Fast (「極速」)</td><td>Fastest; faint vocal traces may remain in the backing track</td><td>Slower computers, or a quick try</td></tr>
+            <tr><td><b>Balanced (「平衡」, default)</b></td><td>Clean; leftovers are usually inaudible</td><td>Almost everything</td></tr>
+            <tr><td>Flagship (「旗艦」)</td><td>A touch cleaner, but several times slower</td><td>When backing quality matters and time is no issue</td></tr>
+          </tbody>
+        </table>
+        <p>The card shows the model names and estimated time for each level. 「SDR 是什麼？」 explains the quality number (how cleanly the vocals were removed; higher is better).</p>
+        <h3>5. Language (「語言」)</h3>
+        <p>Auto-detect by default. <b>For Taiwanese songs, always choose 「台語」 manually</b> — auto-detection does not recognise Taiwanese (a typical symptom is the first line appearing during the intro). Choosing Cantonese (「粵語」) also helps. Mandarin, English, Japanese and Korean are available too.</p>
+        <h3>6. Subtitle style (「字幕樣式」)</h3>
+        <p>Pick a theme (Classic KTV, Classic Gold, Traditional Karaoke, Modern Minimal… plus any themes you saved). The 「歌詞範例」 sample on each card shows exactly how it looks. Fine-tune it later on the <a href="#style">Style page</a>.</p>
+        <h3>7. Background (「背景」)</h3>
+        <p>Only used for <b>audio-only</b> sources (files with no picture, such as mp3). Choose an animated effect (breathing, slow pan, vinyl record, spectrum, flowing gradient, bokeh, twinkling stars, neon grid), a scenery slideshow (world scenery by continent, or Taiwan), a still background, or your own image or video (「🗂 自訂圖片或影片…」). Songs with album art can show the cover. The palette below changes the background colours.</p>
+        <h3>8. Original lyrics (「原片字幕」)</h3>
+        <p>When a music video already has lyrics burned into the picture, they clash with the karaoke subtitles. 「原樣保留」 leaves them; 「模糊字幕帶」 blurs a strip at the bottom; 「整格模糊」 blurs the whole frame. Adjust the area and strength on the Style page.</p>
+        <h3>Advanced settings (「進階設定」)</h3>
+        <ul>
+          <li><b>Device</b>: auto (GPU if you have an NVIDIA card), force GPU, or force CPU.</li>
+          <li><b>Backing track</b>: without backing vocals (default) or keep them (「保留和聲」, common for Taiwanese karaoke). "Align on lead vocal" measured about the same as leaving it off, so it is off by default.</li>
+          <li><b>Karaoke effects</b>: count-in lights (symbols / numbers / off), intro title card (title, artist, lyricist, composer), two-line display.</li>
+          <li><b>AI models</b>: vocal separation, speech recognition and lyric alignment can be mixed freely; usually just follow the performance level.</li>
+          <li><b>Output</b>: container (MKV recommended — switchable tracks; MP4 is most compatible but most players can't switch tracks), track order (which one plays first), resolution (same as source by default), and output folder.</li>
+        </ul>
+        <p>When you are ready press <b>「開始製作」</b> (Start). If it can't be pressed, the reason is written right under it (for example "please select at least one file").</p>
+      </div>
+      <figure class="help-fig-sm">
+        <img src="/static/help/make-advanced.webp" width="497" height="560" loading="lazy"
+             alt="展開的進階設定 / Advanced settings expanded">
+        <figcaption><span class="zh">進階設定：一般不用動。</span><span class="en">Advanced settings: usually left as they are.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 歌詞與合唱聲部 ═══════════ -->
+    <section id="lyrics">
+      <h2><span class="zh">歌詞與合唱聲部</span><span class="en">Lyrics &amp; duet parts</span></h2>
+      <div class="zh">
+        <h3>三種歌詞來源</h3>
+        <ul>
+          <li><b>自動線上搜尋</b>（預設）：用歌名、歌手到 LRCLIB 找。設定頁打開「歌詞來源」的開關後，找不到時還會去其他歌詞網站找（預設關）。歌名歌手猜錯就會找錯，先在已選清單裡改對。</li>
+          <li><b>自備歌詞檔</b>：選 .lrc／.txt／.srt，或直接把歌詞貼進框裡。<b>有每一句時間的 .lrc 最準</b>；純文字也可以，AI 會自己對。</li>
+          <li><b>AI 聽寫</b>：沒有歌詞時讓 AI 聽出來。會有錯字，做完到時間軸頁雙擊改字。</li>
+        </ul>
+        <h3>貼歌詞時的小幫手</h3>
+        <ul>
+          <li><b>「🧹 去空白與標點」</b>：一鍵清掉 ♪、☆、各種括號這類字幕字型可能顯示成方框的符號。清錯了 Ctrl＋Z 或「↩ 復原」救得回來。</li>
+          <li><b>缺字提醒</b>：字幕字型沒有的字會當場提醒（畫面上會變方框）。</li>
+          <li><b>重複標記提醒</b>：歌詞裡寫「×2」「（重複副歌）」時會提醒你展開成完整歌詞 —— 少寫一段重複，附近幾句會對錯好幾十秒。</li>
+          <li>製作名單、「主歌」「副歌」這類段落標題會自動濾掉，不會變成字幕。</li>
+          <li><b>歌詞要跟實際唱的一樣</b>：多貼了沒唱的句子、或少了重複的段落，都會讓時間錯位（時間軸頁會提示）。</li>
+        </ul>
+        <h3>合唱歌：讓男聲、女聲、合唱分色</h3>
+        <p>勾「合唱歌曲自動標記聲部」後，歌詞裡的標記會被認出來、從字幕移除，並把那幾句分色。認得的寫法：</p>
+        <table>
+          <thead><tr><th>寫法</th><th>例子</th></tr></thead>
+          <tbody>
+            <tr><td>行首冒號</td><td><code>男：風起的日子</code>、<code>女: 往事不要再提</code>、<code>合：我願意</code></td></tr>
+            <tr><td>括號</td><td><code>(女)往事不要再提</code>、<code>【合】</code>、<code>⦅男⦆</code>、<code>＊女＊</code></td></tr>
+            <tr><td>一行裡換人</td><td><code>(女)為何你不懂 (男)別說我不懂</code></td></tr>
+            <tr><td>英文</td><td><code>M:</code>、<code>F:</code>、<code>Both:</code>（只認行首與括號）</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>標記一直有效到下一個標記為止，所以只要在換人的那一行寫就好。</li>
+          <li>至少要有兩種不同的標記（例如男＋女）才會分色；只有一種的分不出其他句是誰唱的，標記照樣移除。</li>
+          <li>用歌手名字當標記（「譚：」「關：」）分不出男女，只移除、不分色。</li>
+          <li>歌詞沒有標記時，可以勾「這首是合唱歌：沒標記的行依聲音判斷」：用男女聲分離模型聽出誰在唱（約八到九成準，每首多約 3.5 分鐘；模型約 1 GB，在設定頁下載）。</li>
+          <li>做完也可以在時間軸頁選行或選字，用「👨 男聲／👩 女聲／👥 合唱」手動改。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <h3>Three lyrics sources</h3>
+        <ul>
+          <li><b>Search online</b> (「自動線上搜尋」, default): searches LRCLIB by title and artist. If you turn on the lyrics-sources switch in Settings, other lyrics websites are tried when LRCLIB has nothing (off by default). A wrong title or artist finds the wrong lyrics — correct it in the selected list first.</li>
+          <li><b>Your own lyrics</b> (「自備歌詞檔」): pick a .lrc / .txt / .srt file or paste the lyrics into the box. <b>A .lrc with a time for every line is the most accurate</b>; plain text works too and the AI aligns it.</li>
+          <li><b>AI transcription</b> (「AI 聽寫」): when you have no lyrics, the AI writes them down by ear. Expect some wrong characters — double-click a line on the timeline page to fix it.</li>
+        </ul>
+        <h3>Helpers when pasting lyrics</h3>
+        <ul>
+          <li><b>「🧹 去空白與標點」</b> removes spaces and punctuation from every line — including symbols such as ♪, ☆ and unusual brackets that the subtitle font may show as boxes (part markers are kept). Undo with Ctrl+Z or 「↩ 復原」.</li>
+          <li><b>Missing glyphs</b>: characters the subtitle font can't draw are flagged as you paste (they would show as boxes).</li>
+          <li><b>Repeat markers</b>: lyrics that say "×2" or "(repeat chorus)" get a reminder to write the repeat out in full — a missing repeat shifts nearby lines by tens of seconds.</li>
+          <li>Credits and section headings such as "Verse" / "Chorus" are filtered out automatically.</li>
+          <li><b>The lyrics should match what is actually sung</b>: extra lines that are never sung, or a missing repeat, shift the timing (the timeline page points these out).</li>
+        </ul>
+        <h3>Duets: colour male, female and chorus lines</h3>
+        <p>Tick 「合唱歌曲自動標記聲部」 and part markers in the lyrics are recognised, removed from the subtitles, and used to colour those lines. Recognised styles:</p>
+        <table>
+          <thead><tr><th>Style</th><th>Example</th></tr></thead>
+          <tbody>
+            <tr><td>Colon at line start</td><td><code>男：…</code> (male), <code>女: …</code> (female), <code>合：…</code> (together)</td></tr>
+            <tr><td>Brackets</td><td><code>(女)…</code>, <code>【合】</code>, <code>⦅男⦆</code>, <code>＊女＊</code></td></tr>
+            <tr><td>Change mid-line</td><td><code>(女)… (男)…</code></td></tr>
+            <tr><td>English</td><td><code>M:</code>, <code>F:</code>, <code>Both:</code> (line start or brackets only)</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>A marker applies until the next one, so you only need it on the line where the singer changes.</li>
+          <li>At least two different markers (e.g. male and female) are needed for colouring; with only one kind the other lines can't be assigned, but the markers are still removed.</li>
+          <li>Singer names used as markers can't tell male from female, so they are removed without colouring.</li>
+          <li>Without markers, tick 「這首是合唱歌：沒標記的行依聲音判斷」 to let a male/female separation model listen for who sings (about 80–90% accurate, about 3.5 extra minutes per song; the ~1 GB model is downloaded on the Settings page).</li>
+          <li>You can always fix parts later on the timeline page: select lines or words and use 「👨 男聲 / 👩 女聲 / 👥 合唱」.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═══════════ 製作過程與進度 ═══════════ -->
+    <section id="progress">
+      <h2><span class="zh">製作過程與進度</span><span class="en">Progress</span></h2>
+      <div class="zh">
+        <p>按下開始後，預覽下方的進度區會一步一步打勾。每一步的意思：</p>
+        <table>
+          <thead><tr><th>代號</th><th>這一步在做什麼</th></tr></thead>
+          <tbody>
+            <tr><td>S1 讀取來源</td><td>讀進音樂／影片；線上連結會先下載</td></tr>
+            <tr><td>S2 準備畫面</td><td>原片有畫面就用原片；純音樂檔準備背景</td></tr>
+            <tr><td>S3 分離人聲</td><td>把人聲拿掉做成伴奏（最花時間的步驟之一）</td></tr>
+            <tr><td>S4 調整音量</td><td>伴奏與原曲音量一致</td></tr>
+            <tr><td>S5 取得歌詞</td><td>找歌詞、或讀你給的歌詞、或 AI 聽寫</td></tr>
+            <tr><td>S6 逐字對齊</td><td>讓每個字對上歌聲</td></tr>
+            <tr><td>S7 產生字幕</td><td>依字幕樣式產生逐字變色字幕</td></tr>
+            <tr><td>S8 壓製影片</td><td>把畫面、字幕、兩條音軌壓成影片</td></tr>
+            <tr><td>S9 清理暫存</td><td>清掉用不到的中間檔</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>預設單首會先停在<b>預覽</b>（狀態「預覽好了」），讓你看過再按「產生成品」；批次預設一路做到成品。可以在設定頁「製作偏好」改。</li>
+          <li>做好時分頁標題會顯示進度與完成；設定頁開了「完成通知」還會跳桌面通知、播提示音。</li>
+          <li>「取消製作」會停下來，做完的步驟會保留，之後重送只做剩下的。</li>
+          <li>失敗時進度區會寫原因與下一步（例如 YouTube 暫時拒絕下載：等幾分鐘再重試）。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <p>After you press Start, the progress area under the preview ticks off each step:</p>
+        <table>
+          <thead><tr><th>Step</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>S1 Read source</td><td>Reads the music / video; online links are downloaded first</td></tr>
+            <tr><td>S2 Prepare picture</td><td>Uses the original video, or prepares a background for audio files</td></tr>
+            <tr><td>S3 Separate vocals</td><td>Removes the vocals to make the backing track (one of the slowest steps)</td></tr>
+            <tr><td>S4 Loudness</td><td>Matches the backing track's volume to the original</td></tr>
+            <tr><td>S5 Lyrics</td><td>Finds the lyrics, reads yours, or transcribes them</td></tr>
+            <tr><td>S6 Word alignment</td><td>Lines every word up with the singing</td></tr>
+            <tr><td>S7 Subtitles</td><td>Builds the highlighted subtitles in your chosen style</td></tr>
+            <tr><td>S8 Render</td><td>Combines picture, subtitles and both audio tracks into a video</td></tr>
+            <tr><td>S9 Clean up</td><td>Removes temporary files that are no longer needed</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li>By default a single song stops at a <b>preview</b> (status 「預覽好了」) so you can check it before pressing Render; batches go all the way to the final video. Change this under 「製作偏好」 in Settings.</li>
+          <li>The browser tab title shows progress and completion; with notifications turned on in Settings you also get a desktop notification and a sound.</li>
+          <li>「取消製作」 (Cancel) stops the song; finished steps are kept, so resubmitting only does what is left.</li>
+          <li>On failure the progress area explains why and what to do next (for example: YouTube is refusing downloads for now — retry in a few minutes).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═══════════ 做過的歌 ═══════════ -->
+    <section id="jobs">
+      <h2><span class="zh">做過的歌</span><span class="en">Your songs</span></h2>
+      <div class="zh">
+        <p>製作頁最下面的<b>工作區</b>列出做過的每一首。狀態「預覽好了」表示可以去看、去調；「完成」表示成品已經壓好。</p>
+        <ul>
+          <li>點一首：把它當時的設定帶回上面的表單（改一改再送出，就只重做受影響的步驟，不會整首重跑；例如只換字幕樣式就只重做 S7、S8）。原本已選的歌與貼的歌詞先收起來，按「↩ 放回」可以拿回來。</li>
+          <li>「📁 工作區」打開這首的工作資料夾；「🎬 成品」打開成品所在的資料夾並選取那支影片。</li>
+          <li>勾選後可以批次刪除。刪除一律送到<b>資源回收桶</b>，刪錯了還救得回來。</li>
+          <li>預設只列最近 12 首，下面可以展開全部。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <p>The <b>Workspace</b> list (「工作區」) at the bottom of the Make page shows every song you have made. 「預覽好了」 means a preview is ready to check and adjust; 「完成」 means the final video has been rendered.</p>
+        <ul>
+          <li>Click a song to load its settings back into the form. Change something and submit again — only the affected steps are redone (changing only the subtitle style redoes just S7 and S8). Songs and lyrics you had already entered are set aside; 「↩ 放回」 brings them back.</li>
+          <li>「📁 工作區」 opens the song's work folder; 「🎬 成品」 opens the output folder with the video selected.</li>
+          <li>Tick songs to delete several at once. Deleted items always go to the <b>Recycle Bin</b>, so mistakes can be undone.</li>
+          <li>Only the 12 most recent songs are listed at first; expand the list below to see all.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="/static/help/make-jobs.webp" width="794" height="174" loading="lazy"
+             alt="工作區清單 / The workspace list">
+        <figcaption><span class="zh">工作區清單：狀態、時間與前往工作資料夾、成品的按鈕。</span><span class="en">The workspace list: status, time, and buttons to the work folder and the final video.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 批次 ═══════════ -->
+    <section id="queue">
+      <h2><span class="zh">批次製作</span><span class="en">Batch making</span></h2>
+      <div class="zh">
+        <p>一次選很多首（或選一整個資料夾、貼很多個連結），按「開始製作」就會排隊一首一首做（顯示卡一次只做一首，避免記憶體不夠）。到<b>「批次佇列」</b>頁看全部的進度：</p>
+        <ul>
+          <li><b>狀態</b>：做到哪一步、下一步要你做什麼（例如「預覽好了」→ 確認樣式與字幕時間軸，沒問題就按「產生成品」）。</li>
+          <li><b>品質</b>：「建議聽 N／M 行」—— AI 對齊時沒把握的行數，大部分其實是對的。點進字幕時間軸頁用「▶ 快速檢查」很快就能看完。下面一行「看過 N／M 行」看得出檢查到哪裡。</li>
+          <li>每列右邊可以直接產生成品、前往樣式／時間軸、打開工作區或成品、看日誌，或刪除這首。</li>
+          <li>上方：「⏸ 全部暫停」、「🧹 清除已完成」、「↻ 重試所有失敗」。</li>
+          <li>關掉程式再打開，沒做完的會出現橫幅，問你要不要接著做。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <p>Select many songs (a whole folder, or several links) and press Start — they are queued and made one at a time (the graphics card handles one song at a time so it never runs out of memory). Watch everything on the <b>Batch queue</b> page (「批次佇列」):</p>
+        <ul>
+          <li><b>Status</b> (「狀態」): which step each song is on, and what you need to do next (e.g. 「預覽好了」 → check style and timing, then press Render).</li>
+          <li><b>Quality</b> (「品質」): 「建議聽 N／M 行」 — how many lines the AI was unsure about (most are actually fine). Open the timeline page and use 「▶ 快速檢查」 to get through them quickly. 「看過 N／M 行」 below shows how far you have checked.</li>
+          <li>Each row lets you render, jump to the style or timeline page, open the work folder or the video, read the log, or delete the song.</li>
+          <li>At the top: 「⏸ 全部暫停」 (pause all), 「🧹 清除已完成」 (clear finished) and 「↻ 重試所有失敗」 (retry all failed).</li>
+          <li>If you close the app, unfinished songs are offered for resuming in a banner next time.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="/static/help/queue.webp" width="1348" height="724" loading="lazy"
+             alt="批次佇列頁 / The batch queue page">
+        <figcaption><span class="zh">批次佇列：每一首的狀態、品質與前往各頁的按鈕。</span><span class="en">Batch queue: status, quality and shortcuts for every song.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 樣式設定 ═══════════ -->
+    <section id="style">
+      <h2><span class="zh">樣式設定</span><span class="en">Style editor</span></h2>
+      <div class="zh">
+        <p>左邊每改一項，右邊預覽<b>馬上</b>看到；預覽和成品用的是同一份字幕，看到什麼就做出什麼。上方的<b>區塊目錄</b>點一下就跳到那一區；頁首的歌名可以換歌，「樣式設定／字幕時間軸」兩頁切換時會帶著播放位置。</p>
+        <ul>
+          <li><b>主題</b>：換整套樣式；自訂主題卡片上的 ✎ 可以改名。</li>
+          <li><b>文字</b>：字型（可以匯入自己的字型）、字級、粗體、斜體、雙行顯示。缺字的字型會提醒。</li>
+          <li><b>顏色</b>：未唱色、已唱色、描邊、陰影等。</li>
+          <li><b>外觀與位置</b>：上下兩行的位置、邊界、行距、描邊粗細；勾「在預覽畫面上拖曳歌詞位置」可以直接拖。</li>
+          <li><b>聲部樣式</b>：男聲、女聲、合唱各自的顏色（只對標了聲部的行生效）。</li>
+          <li><b>原片字幕模糊化</b>：模糊方式、範圍、強度、羽化，也可以在畫面上框出要模糊的地方、設定只在某段時間模糊。</li>
+          <li><b>背景</b>：純音訊來源的背景樣式、配色、專輯封面。</li>
+          <li><b>前奏資訊卡</b>：歌名、歌手、作詞、作曲（只存在這首）、位置、出現時間與每行樣式；前奏太短時可以選照樣顯示。</li>
+          <li><b>進歌倒數提示燈</b>：間奏結束前提示還有幾拍進歌；樣式（符號 ●○ 可換成 ★☆，或數字）、拍數、位置、顏色。</li>
+          <li><b>存成主題</b>：把調好的樣子存起來，下一首在製作頁直接選；「重設為主題預設值」可以回到原樣。</li>
+          <li><b>只套用這首歌</b>：只想改這首、不影響主題的設定放這裡。</li>
+        </ul>
+        <p>改完樣式按「產生成品」（已經有成品時叫「套用並重壓」）壓出影片 —— 不必重跑 AI。旁邊的 🎬 可以直接打開成品。</p>
+      </div>
+      <div class="en">
+        <p>Every change on the left shows <b>immediately</b> in the preview on the right — the preview uses the very same subtitle file as the final video. The <b>section bar</b> at the top jumps to each section; the song name in the header switches songs, and switching between the Style and Timeline pages keeps the playback position.</p>
+        <ul>
+          <li><b>Theme</b>: switch the whole look; rename custom themes with ✎.</li>
+          <li><b>Text</b>: font (you can import your own), size, bold, italic, two-line display. Fonts missing characters are flagged.</li>
+          <li><b>Colours</b>: unsung, sung, outline, shadow and more.</li>
+          <li><b>Look &amp; position</b>: position of both lines, margins, spacing, outline width; tick the drag option to move lyrics directly on the preview.</li>
+          <li><b>Part styles</b> (「聲部樣式」): colours for male, female and chorus (only for lines that have a part).</li>
+          <li><b>Blur original lyrics</b> (「原片字幕模糊化」): method, area, strength and feathering; you can also draw boxes on the picture and limit blurring to a time range.</li>
+          <li><b>Background</b>: style, palette and album cover for audio-only sources.</li>
+          <li><b>Intro title card</b> (「前奏資訊卡」): title, artist, lyricist and composer (stored for this song only), position, timing and per-line style; it can also show when the intro is short.</li>
+          <li><b>Count-in lights</b> (「進歌倒數提示燈」): how many beats before the next verse; style (symbols ●○ — or ★☆ — or numbers), beats, position and colour.</li>
+          <li><b>Save as theme</b> (「存成主題」): keep this look and pick it on the Make page next time; 「重設為主題預設值」 restores the theme's defaults.</li>
+          <li><b>This song only</b> (「只套用這首歌」): settings that should not change the theme.</li>
+        </ul>
+        <p>Press 「產生成品」 (or 「套用並重壓」 when a video already exists) to render — the AI steps are not repeated. 🎬 next to it opens the video.</p>
+      </div>
+      <figure>
+        <img src="/static/help/style.webp" width="1348" height="724" loading="lazy"
+             alt="樣式設定頁：左邊設定、右邊即時預覽 / The style editor with settings on the left and a live preview on the right">
+        <figcaption><span class="zh">樣式設定：左邊調整、右邊即時預覽。</span><span class="en">Style editor: adjust on the left, live preview on the right.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 字幕時間軸 ═══════════ -->
+    <section id="timeline">
+      <h2><span class="zh">字幕時間軸</span><span class="en">Lyric timeline</span></h2>
+      <div class="zh">
+        <p>檢查、修正每個字出現的時間。AI 大多對得準，這一頁是給你聽一遍、把不對的地方拉回來。</p>
+        <h3>歌詞行（左上）</h3>
+        <ul>
+          <li>點一行跳到那裡播放；Ctrl＋點加選、Shift＋點連選。</li>
+          <li>雙擊改這一行的文字；右鍵標男聲／女聲／合唱，或刪除這一行。</li>
+          <li>AI 沒把握的行會寫「待聽 N 字」，聽過沒問題就按「標為看過」（整行鎖定，之後不再算進待確認）。</li>
+          <li><b>▶ 快速檢查</b>：只走「待聽」的行，一行播完自動停 —— 沒問題按 Enter（標看過並跳下一行），R 再聽一次，Esc 停下來自己調。最省時間的檢查方式。</li>
+          <li><b>一鍵修好</b>：某一行被放到很遠的地方時，旁邊會出現「移到 0:29.5」；貼的歌詞多了幾行沒唱時，會出現「這行沒唱？刪掉」。</li>
+        </ul>
+        <h3>時間軸（下方）</h3>
+        <ul>
+          <li>上面是人聲波形，下面每個字是一個方塊；紅框是 AI 沒把握的字。</li>
+          <li>點方塊選取（Ctrl＋點多選、Shift＋拖曳框選），拖曳整塊移動、拖邊緣改長短；放開就會鎖定（之後重新對齊也保留）。</li>
+          <li>工具列：「起點 ◀ ▶」「終點 ◀ ▶」微調選取的字；「整批平移」把選取的字或整首往前往後移幾毫秒；「▶ 試聽」只播選取的那幾個字；「依人聲吸附」把行首對齊到最近的人聲起點。</li>
+          <li><b>待確認 ◀ ⚠ N 行 ▶</b>：把所有該看一下的地方排成一串，按箭頭一個一個跳過去；點數字看說明與已看過幾行。</li>
+          <li>右鍵一個字可以拆字、與後一個字合併、標聲部、鎖定／解鎖。</li>
+          <li>「－ 100% ＋」縮放時間軸；「⌨」可以自訂快捷鍵；「🔇 和聲」設定伴奏保留和聲與和聲靜音的時段。</li>
+        </ul>
+        <p>任何修改都能按「↶ 復原」（或 Ctrl＋Z）。修改會自動存檔；調好按「產生成品」。</p>
+      </div>
+      <div class="en">
+        <p>Check and correct when each word appears. The AI usually gets it right; this page is for listening once and pulling back anything that is off.</p>
+        <h3>Lyric lines (top left)</h3>
+        <ul>
+          <li>Click a line to play from there; Ctrl+click adds lines, Shift+click selects a range.</li>
+          <li>Double-click to edit the text; right-click to mark male / female / chorus or delete the line.</li>
+          <li>Lines the AI is unsure about show 「待聽 N 字」 (N words to check). After listening, press 「標為看過」 (Mark as checked) — the line is locked and no longer counted.</li>
+          <li><b>▶ Quick check</b> (「快速檢查」): plays only the lines to check and stops after each one. Enter if it's fine (marks it and moves on), R to replay, Esc to stop and fix it yourself. The fastest way to review a song.</li>
+          <li><b>One-click fixes</b>: if a line ended up far away from the rest, 「移到 0:29.5」 (Move to …) appears next to it; if your pasted lyrics contain lines that were never sung, you get 「這行沒唱？刪掉」 (Not sung? Delete).</li>
+        </ul>
+        <h3>Timeline (bottom)</h3>
+        <ul>
+          <li>The vocal waveform is on top; each word below is a block. Red outlines mark words the AI is unsure about.</li>
+          <li>Click a block to select it (Ctrl+click for several, Shift+drag to box-select). Drag the block to move it or its edges to change its length; on release it is locked (kept even if alignment is re-run).</li>
+          <li>Toolbar: start ◀ ▶ and end ◀ ▶ nudge the selected words; 「整批平移」 shifts the selection or the whole song by a number of milliseconds; 「▶ 試聽」 plays just the selected words; 「依人聲吸附」 snaps line starts to the nearest vocal onset.</li>
+          <li><b>To check ◀ ⚠ N lines ▶</b> (「待確認」): jumps from one spot that needs a look to the next; click the number for an explanation and how many lines you have checked.</li>
+          <li>Right-click a word to split it, merge it with the next word, set its part, or lock / unlock it.</li>
+          <li>「－ 100% ＋」 zooms the timeline; 「⌨」 customises keyboard shortcuts; 「🔇 和聲」 keeps backing vocals in the backing track and sets muted ranges.</li>
+        </ul>
+        <p>Every change can be undone with 「↶ 復原」 (or Ctrl+Z). Changes are saved automatically; press 「產生成品」 when you are done.</p>
+      </div>
+      <figure>
+        <img src="/static/help/timeline.webp" width="1348" height="724" loading="lazy"
+             alt="字幕時間軸頁：左上歌詞行、右上預覽、下方逐字時間軸 / The lyric timeline: lines top left, preview top right, word blocks along the bottom">
+        <figcaption><span class="zh">字幕時間軸：左上歌詞行、右上預覽、下方每個字一個方塊。</span><span class="en">Lyric timeline: lines (top left), preview (top right), one block per word (bottom).</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 打點 ═══════════ -->
+    <section id="tap">
+      <h2><span class="zh">打點模式</span><span class="en">Tap mode</span></h2>
+      <div class="zh">
+        <p>對得太亂、或 AI 聽不懂的歌（念白多、特殊唱腔），可以改用打點：在時間軸頁切到「🎹 打點」，邊聽邊按<b>空白鍵</b>。</p>
+        <ul>
+          <li><b>逐句</b>：每一句開始時按一下。最輕鬆，AI 會在你給的句子範圍內再對每個字。</li>
+          <li><b>逐字</b>：每個字開始時按一下；句子最後一個字按住到唱完再放開。</li>
+          <li>按錯了按 R 重打這一句；↑ ↓ 換句；← → 倒退或快轉 5 秒；P 暫停。Enter 也可以當打點鍵。</li>
+          <li>可以調慢播放速度，比較好跟。</li>
+          <li>打完按「🤖 對齊已打點的句子」，AI 照你的節奏重新對齊（只會改動跟你打的差超過 0.3 秒的句子）。</li>
+        </ul>
+        <p>第一次用建議先按「🎯 校準」：跟著 12 下「嗒」按空白鍵，程式會量出你的手比耳朵慢多少，之後自動扣掉。換耳機要重新校準。</p>
+      </div>
+      <div class="en">
+        <p>For songs where the alignment is badly off, or the AI struggles (lots of speech, unusual singing), use tapping: switch to 「🎹 打點」 on the timeline page and press the <b>space bar</b> as you listen.</p>
+        <ul>
+          <li><b>Per line</b> (「逐句」): tap at the start of every line. The easiest — the AI then aligns each word inside the lines you gave.</li>
+          <li><b>Per word</b> (「逐字」): tap at the start of every word; hold the last word of a line until it ends.</li>
+          <li>R re-taps the current line; ↑ ↓ change line; ← → go back / forward 5 seconds; P pauses. Enter works as a tap key too.</li>
+          <li>You can slow the playback down to make it easier to follow.</li>
+          <li>Then press 「🤖 對齊已打點的句子」 (Align tapped lines) and the AI realigns them to your taps (only lines more than 0.3 s away from your taps are changed).</li>
+        </ul>
+        <p>The first time, run the calibration (「🎯 校準」): tap along with 12 clicks so the app can measure and compensate for your reaction delay. Recalibrate when you change headphones.</p>
+      </div>
+      <figure>
+        <img src="/static/help/tap.webp" width="1348" height="724" loading="lazy"
+             alt="打點模式：大字顯示目前這句，邊聽邊按空白鍵 / Tap mode: the current line in large text, tap the space bar while listening">
+        <figcaption><span class="zh">打點模式：大字顯示目前這句，邊聽邊按空白鍵。</span><span class="en">Tap mode: the current line in large text; tap the space bar as you listen.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 鍵盤快捷鍵 ═══════════ -->
+    <section id="keys">
+      <h2><span class="zh">鍵盤快捷鍵</span><span class="en">Keyboard shortcuts</span></h2>
+      <div class="zh">
+        <p>以下是預設的按鍵；在樣式設定或時間軸頁按「⌨」可以全部自訂（沒有預設鍵的也能自己設）。</p>
+        <table>
+          <thead><tr><th>按鍵</th><th>作用</th><th>在哪一頁</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Space</kbd></td><td>播放／暫停</td><td>樣式設定、字幕時間軸</td></tr>
+            <tr><td><kbd>P</kbd></td><td>試聽選取的字（播放中再按一次＝停）</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>改選前一個／下一個字</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>選取的字整個往左／往右移</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>[</kbd> ／ <kbd>Alt</kbd>＋<kbd>[</kbd></td><td>起點往前（字變長）／往後（字變短）</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>]</kbd> ／ <kbd>Alt</kbd>＋<kbd>]</kbd></td><td>終點往後（字變長）／往前（字變短）</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>取消選取（先取消行，再取消字）</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>=</kbd> <kbd>-</kbd></td><td>時間軸放大／縮小</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>Ctrl</kbd>＋<kbd>Z</kbd></td><td>復原</td><td>字幕時間軸</td></tr>
+            <tr><td><kbd>Enter</kbd> ／ <kbd>R</kbd> ／ <kbd>Esc</kbd></td><td>快速檢查：沒問題下一行／再聽一次／停下來</td><td>字幕時間軸（快速檢查中）</td></tr>
+            <tr><td><kbd>Space</kbd> 或 <kbd>Enter</kbd></td><td>打點</td><td>打點模式</td></tr>
+            <tr><td><kbd>R</kbd> ／ <kbd>↑</kbd> <kbd>↓</kbd> ／ <kbd>←</kbd> <kbd>→</kbd> ／ <kbd>P</kbd></td><td>重打這一句／換句／倒退快轉 5 秒／暫停</td><td>打點模式</td></tr>
+            <tr><td><kbd>→</kbd> ／ <kbd>←</kbd> ／ <kbd>Esc</kbd></td><td>導覽：下一個／上一個／略過</td><td>各頁的導覽</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="en">
+        <p>These are the default keys. Press 「⌨」 on the Style or Timeline page to customise any of them (actions without a default key can be assigned too).</p>
+        <table>
+          <thead><tr><th>Key</th><th>Action</th><th>Page</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>Space</kbd></td><td>Play / pause</td><td>Style, Timeline</td></tr>
+            <tr><td><kbd>P</kbd></td><td>Play the selected words (press again to stop)</td><td>Timeline</td></tr>
+            <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>Select the previous / next word</td><td>Timeline</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move the selected words left / right</td><td>Timeline</td></tr>
+            <tr><td><kbd>[</kbd> / <kbd>Alt</kbd>+<kbd>[</kbd></td><td>Start earlier (longer) / later (shorter)</td><td>Timeline</td></tr>
+            <tr><td><kbd>]</kbd> / <kbd>Alt</kbd>+<kbd>]</kbd></td><td>End later (longer) / earlier (shorter)</td><td>Timeline</td></tr>
+            <tr><td><kbd>Esc</kbd></td><td>Clear selection (lines first, then words)</td><td>Timeline</td></tr>
+            <tr><td><kbd>=</kbd> <kbd>-</kbd></td><td>Zoom the timeline in / out</td><td>Timeline</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>Undo</td><td>Timeline</td></tr>
+            <tr><td><kbd>Enter</kbd> / <kbd>R</kbd> / <kbd>Esc</kbd></td><td>Quick check: fine, next line / replay / stop</td><td>Timeline (during quick check)</td></tr>
+            <tr><td><kbd>Space</kbd> or <kbd>Enter</kbd></td><td>Tap</td><td>Tap mode</td></tr>
+            <tr><td><kbd>R</kbd> / <kbd>↑</kbd> <kbd>↓</kbd> / <kbd>←</kbd> <kbd>→</kbd> / <kbd>P</kbd></td><td>Re-tap line / change line / back or forward 5 s / pause</td><td>Tap mode</td></tr>
+            <tr><td><kbd>→</kbd> / <kbd>←</kbd> / <kbd>Esc</kbd></td><td>Tour: next / back / skip</td><td>Page tours</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ═══════════ 成品 ═══════════ -->
+    <section id="output">
+      <h2><span class="zh">成品與輸出</span><span class="en">Final video</span></h2>
+      <div class="zh">
+        <ul>
+          <li>成品放在專案資料夾裡的 <code>輸出</code>（可在製作頁的進階設定改到別的資料夾）。檔名是「歌手_歌名」，沒有歌手時就是歌名。</li>
+          <li>預設是 <b>MKV</b>，裡面有兩條音軌。用 VLC、PotPlayer、MPC-HC 這類播放器時，在「音訊」選單（或右鍵 → 音軌）切換「純伴奏」與「原始音軌」。</li>
+          <li>只能播第一條音軌的播放器（部分點歌機、電視）：在進階設定把「音軌順序」改成要唱的那條放第一，或改輸出 MP4。</li>
+          <li>只改字幕或樣式之後再按「產生成品」，只會重新壓影片，不會重跑人聲分離與對齊。</li>
+          <li>工作資料（伴奏、人聲、歌詞時間）留在 <code>專案工作區</code>，之後還能回來調。不需要的可以在設定頁「硬碟使用狀況」清理。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <ul>
+          <li>Finished videos go into the <code>輸出</code> (output) folder inside the app folder — you can choose another folder in Advanced settings. Files are named "Artist_Title", or just the title when there is no artist.</li>
+          <li>The default format is <b>MKV</b> with two audio tracks. In players such as VLC, PotPlayer or MPC-HC, switch between backing track and original from the Audio menu (or right-click → audio track).</li>
+          <li>For players that only play the first track (some karaoke boxes and TVs), change the track order in Advanced settings so the one you want comes first, or output MP4.</li>
+          <li>After changing only the lyrics timing or style, Render just re-renders the video — vocal separation and alignment are not repeated.</li>
+          <li>Work files (backing track, vocals, lyric timing) stay in <code>專案工作區</code> (workspace) so you can come back and adjust later. Clean up what you don't need under disk usage in Settings.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═══════════ 設定 ═══════════ -->
+    <section id="settings">
+      <h2><span class="zh">設定</span><span class="en">Settings</span></h2>
+      <div class="zh">
+        <ul>
+          <li><b>版本與更新</b>：按「檢查新版」看有沒有更新，有的話一鍵更新（你的自訂主題會保留）。更新完請關掉黑色視窗、再雙擊 <code>ktv-studio.bat</code>。</li>
+          <li><b>環境檢查</b>：列出這台電腦缺什麼；「全部補齊」依序下載安裝勾選的項目，下方顯示正在做哪一項。</li>
+          <li><b>製作偏好</b>：單首／批次各自要一路做到成品，還是先停在預覽；預設下載畫質；歌詞來源要不要也找其他歌詞網站（預設關）。</li>
+          <li><b>使用導覽</b>：重新看各頁的導覽。</li>
+          <li><b>完成通知</b>：做完時跳桌面通知、播提示音（只存在這個瀏覽器）。</li>
+          <li><b>硬碟使用狀況</b>：工作區、AI 模型、成品、日誌各佔多少；可以清理暫存（伴奏、人聲與預覽底片，需要時會自動重新產生）與舊日誌。</li>
+          <li><b>AI 模型</b>：各模型的下載狀態與佔用空間；可以下載、刪除、檢查更新。</li>
+          <li><b>線上影片下載工具（yt-dlp）</b>：YouTube 改版後下載失敗時，按「檢查新版」更新。</li>
+          <li><b>線上 API</b>：可以改用線上服務做語音辨識、人聲分離或對齊。<b>啟用後該首歌的人聲會上傳到外部服務</b>；金鑰只存在本機的 <code>.env</code>。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <ul>
+          <li><b>Version &amp; updates</b> (「版本與更新」): press 「檢查新版」 to check for a new version and update with one click (your custom themes are kept). Afterwards, close the black console window and double-click <code>ktv-studio.bat</code> again.</li>
+          <li><b>Environment check</b> (「環境檢查」): what this computer is missing; 「全部補齊」 installs the ticked items one after another and shows which one is in progress.</li>
+          <li><b>Preferences</b> (「製作偏好」): whether single songs / batches go all the way to the final video or stop at a preview; default download quality; whether to also search other lyrics websites (off by default).</li>
+          <li><b>Tour</b> (「使用導覽」): replay the page tours.</li>
+          <li><b>Notifications</b> (「完成通知」): desktop notification and a sound when a song is done (stored in this browser only).</li>
+          <li><b>Disk usage</b> (「硬碟使用狀況」): space used by workspaces, AI models, output and logs; clean temporary files (backing, vocals and preview video — regenerated when needed) and old logs.</li>
+          <li><b>AI models</b> (「AI 模型」): download status and size of each model; download, delete or check for updates.</li>
+          <li><b>Online video downloader (yt-dlp)</b>: if downloads start failing after a YouTube change, press 「檢查新版」 to update it.</li>
+          <li><b>Online APIs</b> (「線上 API」): use online services for speech recognition, vocal separation or alignment. <b>When enabled, that song's vocals are uploaded to the external service</b>; API keys are stored only in the local <code>.env</code>.</li>
+        </ul>
+      </div>
+      <figure>
+        <img src="/static/help/settings.webp" width="1348" height="724" loading="lazy"
+             alt="設定頁 / The Settings page">
+        <figcaption><span class="zh">設定頁。</span><span class="en">The Settings page.</span></figcaption>
+      </figure>
+    </section>
+
+    <!-- ═══════════ 常見問題 ═══════════ -->
+    <section id="faq">
+      <h2><span class="zh">常見問題</span><span class="en">FAQ</span></h2>
+      <div class="zh">
+        <details><summary>人聲還沒開始唱，字幕就先出現了</summary>
+          <p>常見原因是影片開頭有一段試聽片段（例如先放一段副歌），而那段不在歌詞裡，AI 就把第一句放到那裡。到字幕時間軸頁，第一行旁邊會有「移到 0:xx」，按一下就搬到真正開唱的地方。台語歌沒選「台語」也會這樣。</p></details>
+        <details><summary>有一段字擠在一起，或某幾行時間完全不對</summary>
+          <p>多半是貼的歌詞跟實際唱的不一樣（多了沒唱的句子，或少了一段重複）。時間軸頁會提示「這行沒唱？刪掉」或「有人聲卻沒字幕」；照著刪掉或補上即可。對得太亂就改用<a href="#tap">打點模式</a>。</p></details>
+        <details><summary>「建議聽 30／35 行」是不是做壞了？</summary>
+          <p>不是。這是 AI 對齊時沒把握的行數，大部分其實是對的（常見於氣音、長音、疊字）。到時間軸頁按「▶ 快速檢查」聽一遍，沒問題就按 Enter，很快就看完。</p></details>
+        <details><summary>找不到歌詞，或找到的是別首歌</summary>
+          <p>先確認已選清單裡的歌名、歌手是對的（從檔名猜的常會錯）。還是找不到就自己複製歌詞貼上；或到設定頁打開「其他歌詞網站」的開關再試一次。</p></details>
+        <details><summary>字幕出現方框</summary>
+          <p>字幕字型沒有那個字或符號。貼歌詞時用「🧹 去空白與標點」清掉，或在樣式設定頁換一個字型（缺字的字型會提醒）。</p></details>
+        <details><summary>伴奏裡還聽得到人聲</summary>
+          <p>效能檔位改「平衡」或「旗艦」重做（只會重做人聲分離之後的步驟）。若是和聲，可以在進階設定選「不保留和聲」，或在時間軸頁的「🔇 和聲」設定和聲靜音的時段。</p></details>
+        <details><summary>YouTube 下載失敗（403）</summary>
+          <p>YouTube 偶爾會暫時拒絕下載，程式會自動重試三次。還是失敗的話，隔幾分鐘到「批次佇列」按「↻ 重試所有失敗」就好。一直失敗時到設定頁更新 yt-dlp。</p></details>
+        <details><summary>台語、粵語歌對不準</summary>
+          <p>在製作頁的「語言」指定台語或粵語會比較準。還是不準的地方用時間軸頁拖一下，或改用打點模式。</p></details>
+        <details><summary>沒有 NVIDIA 顯示卡可以用嗎？</summary>
+          <p>可以，會用 CPU 做，只是比較慢（一首歌可能要幾十分鐘）。效能檔位選「極速」會快一些。</p></details>
+        <details><summary>製作到一半關掉程式了</summary>
+          <p>重新雙擊 <code>ktv-studio.bat</code>，畫面上會問要不要接著做沒做完的歌；做完的步驟會保留。</p></details>
+        <details><summary>換另一台電腦使用</summary>
+          <p>在新電腦照「安裝與啟動」做一次，並到設定頁「全部補齊」。舊電腦的 <code>專案工作區</code> 與 <code>主題</code> 資料夾可以複製過去，就能接著調以前做的歌、用自己的主題。</p></details>
+        <details><summary>刪錯了怎麼辦？</summary>
+          <p>這個程式刪除的東西都送到 Windows 的資源回收桶，從那裡還原即可。</p></details>
+      </div>
+      <div class="en">
+        <details><summary>The lyrics appear before the singing starts</summary>
+          <p>Usually the video opens with a short preview (for example a bit of the chorus) that is not in the lyrics, so the AI puts the first line there. On the timeline page, the first line gets a 「移到 0:xx」 (Move to …) button — one click moves it to where the singing really starts. Taiwanese songs without 「台語」 selected can do this too.</p></details>
+        <details><summary>Some words are squeezed together, or a few lines are completely off</summary>
+          <p>Most often the pasted lyrics don't match what is sung (extra lines that are never sung, or a missing repeat). The timeline page then suggests 「這行沒唱？刪掉」 (Not sung? Delete) or marks spots with singing but no lyrics. If it's a mess, use <a href="#tap">tap mode</a>.</p></details>
+        <details><summary>"30 of 35 lines to check" — is it broken?</summary>
+          <p>No. These are lines the AI was unsure about, and most are actually fine (breathy notes, long notes and repeated words are typical). Press 「▶ 快速檢查」 on the timeline page and press Enter for each line that sounds right — it goes quickly.</p></details>
+        <details><summary>No lyrics found, or lyrics for a different song</summary>
+          <p>Check the title and artist in the selected list (guesses from file names are often wrong). If it still fails, paste the lyrics yourself, or turn on the other-lyrics-websites switch in Settings and try again.</p></details>
+        <details><summary>Boxes appear in the subtitles</summary>
+          <p>The subtitle font has no glyph for that character or symbol. Use 「🧹 去空白與標點」 when pasting, or choose another font on the Style page (fonts with missing characters are flagged).</p></details>
+        <details><summary>I can still hear vocals in the backing track</summary>
+          <p>Redo with the Balanced or Flagship performance level (only the steps after vocal separation are redone). For backing vocals, choose 「不保留和聲」 in Advanced settings, or set muted ranges with 「🔇 和聲」 on the timeline page.</p></details>
+        <details><summary>YouTube download fails (403)</summary>
+          <p>YouTube sometimes refuses downloads for a while; the app retries three times automatically. If it still fails, wait a few minutes and press 「↻ 重試所有失敗」 (Retry all failed) on the Batch queue page. If it keeps failing, update yt-dlp in Settings.</p></details>
+        <details><summary>Taiwanese or Cantonese songs are not aligned well</summary>
+          <p>Choose Taiwanese or Cantonese under Language (「語言」) on the Make page. Fix what remains by dragging on the timeline, or use tap mode.</p></details>
+        <details><summary>Can I use it without an NVIDIA graphics card?</summary>
+          <p>Yes — it runs on the CPU, just more slowly (a song can take tens of minutes). The Fast performance level helps.</p></details>
+        <details><summary>I closed the app in the middle of a song</summary>
+          <p>Double-click <code>ktv-studio.bat</code> again; you are asked whether to resume unfinished songs, and finished steps are kept.</p></details>
+        <details><summary>Moving to another computer</summary>
+          <p>Follow "Install &amp; launch" on the new computer and press 「全部補齊」 in Settings. Copy the old <code>專案工作區</code> (workspace) and <code>主題</code> (themes) folders across to keep adjusting old songs and use your themes.</p></details>
+        <details><summary>I deleted something by mistake</summary>
+          <p>Everything this app deletes goes to the Windows Recycle Bin — restore it from there.</p></details>
+      </div>
+    </section>
+
+    <!-- ═══════════ 名詞解釋 ═══════════ -->
+    <section id="glossary">
+      <h2><span class="zh">名詞解釋</span><span class="en">Glossary</span></h2>
+      <div class="zh">
+        <dl class="help-dl">
+          <dt>純伴奏／原始音軌</dt><dd>影片裡的兩條聲音：拿掉人聲的伴奏，與原本的歌。</dd>
+          <dt>人聲分離</dt><dd>AI 把歌聲從音樂裡拿出來，剩下的就是伴奏。</dd>
+          <dt>逐字對齊</dt><dd>AI 找出每個字是幾分幾秒唱的，字幕才能一個字一個字變色。</dd>
+          <dt>預覽／成品</dt><dd>預覽是做完 AI 步驟後先產生、給你檢查的版本；成品是最後壓好、可以拿去播的影片。</dd>
+          <dt>工作區</dt><dd>每首歌一個資料夾，放伴奏、人聲、歌詞時間等中間檔，之後回來調整用。</dd>
+          <dt>待聽／標為看過</dt><dd>AI 沒把握的字；聽過沒問題按「標為看過」，那一行就鎖定、不再算進待確認。</dd>
+          <dt>鎖定</dt><dd>你調整過或確認過的字，之後重新對齊也不會被改動。</dd>
+          <dt>聲部</dt><dd>合唱歌裡男聲、女聲、合唱各自的顏色。</dd>
+          <dt>打點</dt><dd>邊聽邊按鍵，告訴 AI 每一句（或每個字）從哪裡開始。</dd>
+          <dt>和聲</dt><dd>主唱以外的伴唱；可以選擇保留在伴奏裡。</dd>
+          <dt>LRC</dt><dd>每一行歌詞前面帶時間的歌詞檔（例如 <code>[00:29.50]我竟然沒有調頭</code>），對齊最準。</dd>
+          <dt>MKV／MP4</dt><dd>影片檔的格式。MKV 可以放兩條音軌並在播放器裡切換；MP4 相容性最好。</dd>
+          <dt>SDR</dt><dd>人聲分離乾淨程度的分數（dB），越大越好。</dd>
+        </dl>
+      </div>
+      <div class="en">
+        <dl class="help-dl">
+          <dt>Backing track / original</dt><dd>The two audio tracks in the video: music with the vocals removed, and the song as recorded.</dd>
+          <dt>Vocal separation</dt><dd>The AI pulls the singing out of the music; what remains is the backing track.</dd>
+          <dt>Word alignment</dt><dd>The AI works out when each word is sung, so the subtitles can light up word by word.</dd>
+          <dt>Preview / final video</dt><dd>The preview is made right after the AI steps for you to check; the final video is the rendered file you play.</dd>
+          <dt>Workspace</dt><dd>One folder per song with the backing track, vocals and lyric timing, so you can come back and adjust.</dd>
+          <dt>To check / mark as checked</dt><dd>Words the AI was unsure about; once you have listened, 「標為看過」 locks the line and it is no longer counted.</dd>
+          <dt>Locked</dt><dd>Words you adjusted or confirmed; re-running alignment leaves them alone.</dd>
+          <dt>Parts</dt><dd>In duets, the colours for male, female and chorus.</dd>
+          <dt>Tapping</dt><dd>Pressing a key as you listen to tell the AI where each line (or word) starts.</dd>
+          <dt>Backing vocals</dt><dd>Supporting voices other than the lead singer; you can keep them in the backing track.</dd>
+          <dt>LRC</dt><dd>A lyrics file with a time before each line (e.g. <code>[00:29.50]…</code>); aligns most accurately.</dd>
+          <dt>MKV / MP4</dt><dd>Video file formats. MKV can hold two switchable audio tracks; MP4 is the most compatible.</dd>
+          <dt>SDR</dt><dd>A score (dB) for how cleanly the vocals were removed; higher is better.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ═══════════ 授權 ═══════════ -->
+    <section id="license">
+      <h2><span class="zh">授權與注意事項</span><span class="en">Licenses</span></h2>
+      <div class="zh">
+        <ul>
+          <li>本程式以 MIT 授權釋出。第一次使用時下載的 AI 模型、字型、風景照各有自己的授權，詳見專案資料夾裡的 <code>THIRD_PARTY_NOTICES.md</code>。</li>
+          <li>部分 AI 模型（例如歌詞對齊用的 MMS、極速檔位的人聲分離）<b>只限非商業使用</b>；要拿去商業用途前請先確認。</li>
+          <li>風景照只收公有領域／CC0 的照片，可以放心用在公開的影片上。歌曲本身與 MV 的著作權屬於原作者，請依法使用。</li>
+          <li>使用線上 API 時，歌曲的人聲會上傳到該服務，請先看過對方的使用條款。</li>
+          <li><b>所有功能都免費</b>，贊助純屬心意，不影響任何功能的使用。覺得好用的話，歡迎到 <a href="https://portaly.cc/aiforme1225/support" target="_blank" rel="noopener">Portaly</a> 請我喝杯咖啡（國外朋友可以用 <a href="https://ko-fi.com/aiforme1225" target="_blank" rel="noopener">Ko-fi</a>）。</li>
+        </ul>
+      </div>
+      <div class="en">
+        <ul>
+          <li>This app is released under the MIT licence. The AI models, fonts and scenery photos downloaded on first use each have their own licences — see <code>THIRD_PARTY_NOTICES.md</code> in the app folder.</li>
+          <li>Some AI models (for example MMS, used for lyric alignment, and the vocal separator of the Fast level) are <b>non-commercial only</b>. Check before any commercial use.</li>
+          <li>The scenery photos are public domain / CC0 only, so they are safe for public videos. The songs and music videos themselves belong to their owners — use them lawfully.</li>
+          <li>When you use an online API, the song's vocals are uploaded to that service — read its terms first.</li>
+          <li><b>Every feature is free.</b> Donations are just a kind gesture and don't affect how the app works. If the app made you a karaoke video you love, you can buy me a coffee on <a href="https://ko-fi.com/aiforme1225" target="_blank" rel="noopener">Ko-fi</a> (or <a href="https://portaly.cc/aiforme1225/support" target="_blank" rel="noopener">Portaly</a> in Taiwan).</li>
+        </ul>
+      </div>
+    </section>
+
+    <p class="help-top"><a href="#overview"><span class="zh">↑ 回到最上面</span><span class="en">↑ Back to top</span></a></p>
+  </article>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<script type="module" src="/static/i18n.js"></script>
+<script type="module" src="/static/help.js"></script>
+</body>
+</html>

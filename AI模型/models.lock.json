@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pinned": {
+    "whisper_large_v3_turbo": "41f01f3fe87f28c78e2fbf8b568835947dd65ed9",
+    "breeze_asr_26": "7b992682e7f5ceedd0a41ebec240f01ba469d19e",
+    "qwen3_asr": "bcd2b5b7f32b480ab5790554cfa8347f246a14f3",
+    "firered_asr": "e57f5960d03cff1071ff7acbb409314d1e70ed3d",
+    "ctc_forced_aligner": "49402e9577b1158620820667c218cd494cc44486"
+  }
+}

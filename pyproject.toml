@@ -1,0 +1,157 @@
+[project]
+name = "ktv-studio"
+version = "1.0.0"   # ★發 Release 時標籤要一致（v1.0.0）★ ZIP 版更新拿它和最新 Release 比（app/web/updater.py）
+description = "本機離線運行的 KTV 卡拉OK 影片自動產生工具"
+# 程式碼 MIT（LICENSE）；執行時下載的模型、套件等各有授權（THIRD_PARTY_NOTICES.md）
+license = { text = "MIT" }
+requires-python = ">=3.12,<3.13"
+
+# ── Phase 1 / Step 0：只裝「風險最高」的 GPU 推論堆疊 ──
+# 目的是先驗證 PyTorch-CUDA 與 onnxruntime-gpu 的 CUDA 版本能否共存，
+# 這是本專案安裝流程最可能爆掉的地方。其餘依賴（FastAPI、歌詞來源、
+# 對齊器等）待這一層確認可用後再逐步加入，避免一次裝一大包卻不知道
+# 是哪個套件把環境搞壞。完整清單見規格書 §12.2。
+dependencies = [
+    # ★torch／torchaudio 不在這裡★ 在下面的 [dependency-groups]：有 NVIDIA 顯示卡裝 CUDA 版（cuda，預設），
+    #   沒有的裝 CPU 版（cpu）—— 見下方「PyTorch：CUDA 版或 CPU 版」
+    "audio-separator[gpu]",   # Roformer / MDX / VR / Demucs 統一介面（含 onnxruntime-gpu）
+    "audioread",              # ★audio-separator 用了但沒宣告的相依，缺了會 ModuleNotFoundError★
+    "send2trash",             # ★使用者觸發的刪除一律走資源回收桶★ 誤刪要救得回來（見 app/core/trash.py）
+    # onnxruntime-gpu 必須 pin 在 CUDA 12 版本。預設抓到的最新版（1.29+）是為 CUDA 13
+    # 建置，與 torch cu124 的 runtime DLL 不相容，載入時噴 cublas64_13.dll 找不到，
+    # CUDA provider 靜默失效。本專案三款分離模型都是 PyTorch 不受影響，
+    # 但 pin 住才能保留日後改用 MDX/VR 模型的選項。詳見規格書 §9.1.4、§12.2
+    "onnxruntime-gpu<1.23",
+    "librosa",                # BPM 偵測（§8.3）＋ audio-separator 的音訊 I/O
+    "soundfile",
+    "numpy",
+    "pydantic>=2",            # JobSpec / job.json 的資料模型與驗證（§3.3）
+    "pyyaml",                 # config.yaml（§10）
+    "mutagen",                # S1 讀檔案內嵌標籤（§4.2 第 1 層）
+    "httpx",                  # S5 歌詞來源的 HTTP 客戶端（§4.6）
+    # ★OpenCC 是必需品不是防禦性設計★ —— 實測 LRCLIB 同一首歌同時存在
+    # 「邓丽君」與「鄧麗君」兩種寫法，不轉換成品就會出現簡體字幕（§4.6.1）
+    "opencc-python-reimplemented",
+    "silero-vad",             # S6 的 VAD 切段（§4.7 步驟 1）
+    # ★顯式宣告，不靠 ctc-forced-aligner 順便帶進來★
+    #   S5-C 的 ASR（Whisper large-v3-turbo／Breeze-ASR-26）直接用它。
+    #   隱性相依正是 `audioread` 那個坑的形狀 —— 上游哪天不裝了就炸，
+    #   而錯誤訊息完全看不出跟本專案的哪個功能有關。
+    #   ★注意 5.x 把 `torch_dtype` 改名為 `dtype`★，見 whisper_asr.py
+    "transformers>=5,<6",
+    # ── 入口 B：本地 Web UI（§7）──
+    # 只跑在 127.0.0.1，不對外開放；uvicorn 的 [standard] 額外帶進
+    # websockets 與 httptools，WebSocket 進度推送需要前者。
+    "fastapi",
+    "uvicorn[standard]",
+    # S6 逐字對齊（§6.4）。程式 BSD；預設模型 MMS-300m 為 CC-BY-NC 4.0
+    # （僅限非商業）—— 個人使用符合授權，商業用途須更換模型。
+    # ★來源是 wheels/ 裡編譯好的檔案★（見下方 [tool.uv.sources]）
+    "ctc-forced-aligner",
+    # ── S5-C 旗艦 ASR：FireRedASR-AED（§6.3）──
+    # 這三個是 FireRedASR 真正需要的執行期相依，顯式宣告而非靠它帶進來
+    # （`audioread` 那個坑的形狀）。三個都是小套件，實測不動現有任何版本。
+    "kaldiio",              # 讀 cmvn.ark（Kaldi 格式的倒譜均值變異數正規化統計）
+    "kaldi-native-fbank",   # 80 維 log-mel filterbank，模型的輸入特徵
+    "sentencepiece",        # train_bpe1000.model，英文詞的 BPE 切分
+    "fireredasr",
+    # ★台語歌的對齊救星★（2026-09-27，見 app/core/tailo.py 與規格書 §6.4.3）
+    #   S6 的對齊器把文字交給 uroman 轉羅馬拼音，而 uroman 對漢字**一律讀
+    #   國語音** —— 傳 `nan` 語言碼也一樣，實測它根本不看。於是台語歌是
+    #   「唱 uī-tio̍h lí-sióng，卻叫模型去找 wei zhe li xiang」。
+    #   taibun 把漢字轉成台羅，讓對齊模型拿到實際唱的音。
+    #   ★純辭典、含相依只有 1.6 MB，不碰 torch、不吃顯存★
+    #   ★不是必需品★ 沒裝的話 tailo.available() 回 False，台語歌自動退回
+    #   uroman（＝改版前的行為），其他語言完全不受影響。
+    "taibun>=1.1.8",
+    # ── 可選對齊器 navi0105/LyricAlignment（2026-09-30，§6.4.11）──
+    # 它的模型是 openai-whisper 的 Whisper medium 編碼器（不是 transformers 版），
+    # 拼音類別靠 pypinyin。★兩個都不碰現有套件的版本★（加入時實測鎖定檔只多了
+    # 4 個新套件：這兩個＋tiktoken、more-itertools）。
+    # ★不是必需品★ 沒裝或權重沒下載時 resolve_aligner() 當場降級回 ctc。
+    "openai-whisper>=20250625",
+    "pypinyin>=0.55.0",
+    # （可選對齊器 STARS 的 praat-parselmouth、pretty_midi 已隨它在 2026-10-02 移除）
+    "tojyutping==3.2.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# ── PyTorch CUDA 輪子來源 ──
+# PyPI 上的 torch 預設是 CPU 版；CUDA 版要從 PyTorch 官方 index 取得。
+# 驅動 591.86 支援 CUDA 12.x，故選 cu124。
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║ ★★ 擋掉 fireredasr 宣告但本專案用不到的三個相依 ★★                        ║
+# ║                                                                          ║
+# ║ PyPI 的 fireredasr 是第三方重打包，比官方 requirements.txt 多宣告了       ║
+# ║ modelscope（官方沒有）。這三個連同它們的傳遞相依會多裝 8 個套件 ——      ║
+# ║ accelerate、cryptography、modelscope-hub、proces、psutil，其中           ║
+# ║ cryptography 還帶 C 擴充。本專案一個都用不到：                            ║
+# ║                                                                          ║
+# ║   modelscope  只被 `fireredasr/models/fireredasr.py` 用（從 ModelScope   ║
+# ║               下載模型的便利層）。我們改從 HuggingFace 抓，繞過該檔案。  ║
+# ║   peft        只被 FireRedASR-LLM 用，AED 版用不到。                     ║
+# ║   cn2an       只被 `utils/wer.py`（評測腳本）用。                        ║
+# ║                                                                          ║
+# ║ 作法是把需求覆寫成一個**永不成立的平台條件** —— uv 沒有 per-package     ║
+# ║ 的 --no-deps 設定，這是在 pyproject 裡表達同一件事的方式。              ║
+# ║ 詳見 `app/core/providers/local/firered_asr.py` 的檔頭。                  ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+[tool.uv]
+override-dependencies = [
+    "modelscope ; sys_platform == 'no-such-platform'",
+    "peft ; sys_platform == 'no-such-platform'",
+    "cn2an ; sys_platform == 'no-such-platform'",
+]
+
+#
+# ╔══════════════════════════════════════════════════════════════════════════╗
+# ║ ★★ PyTorch：CUDA 版或 CPU 版（2026-10-19，公開版要讓沒有 N 卡的人也能裝）★★ ║
+# ║                                                                          ║
+# ║ CUDA 版約 2.5 GB、CPU 版約 200 MB；沒有 NVIDIA 顯示卡的電腦裝 CUDA 版是   ║
+# ║ 白下載。兩個互斥的 dependency group：                                    ║
+# ║   cuda（預設，default-groups）→ `uv run …` 照舊，開發機的環境完全不變     ║
+# ║   cpu                         → `uv run --no-default-groups --group cpu` ║
+# ║ ktv-studio.bat 用 nvidia-smi 判斷要用哪一組（scripts/pick_torch.py）。          ║
+# ║ ★兩組鎖同一個版本★ 程式只有一份，不能因為 CPU 版而走到不同的 torch API。 ║
+# ║ onnxruntime-gpu 不分：它沒有 CUDA 時自動用 CPU 執行，不用另裝一份。      ║
+# ╚══════════════════════════════════════════════════════════════════════════╝
+default-groups = ["cuda"]
+# 兩組都沒選（--no-default-groups）時，其他套件間接要的 torch 會從 PyPI 解出最新版 —— 一併鎖住
+constraint-dependencies = ["torch==2.6.0", "torchaudio==2.6.0"]
+conflicts = [[{ group = "cuda" }, { group = "cpu" }]]
+
+[dependency-groups]
+cuda = ["torch==2.6.0", "torchaudio==2.6.0"]
+cpu = ["torch==2.6.0", "torchaudio==2.6.0"]
+
+[[tool.uv.index]]
+name = "pytorch-cu124"
+url = "https://download.pytorch.org/whl/cu124"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+# ★★ 不可以改回 git+https ★★（2026-12-21，筆電實測裝不起來才發現）
+#   ctc-forced-aligner 只有原始碼、裡面有 C++：從 GitHub 裝要有 Git ＋ C++ 編譯器，一般人的電腦兩個都沒有。
+#   PyPI 上同名的 ctc-forced-aligner 是★另一個專案★，也不能用。
+#   所以把官方原始碼（commit 11855d1d）用 `uv build --wheel` 編好放進 wheels/（BSD-2，附授權檔）。
+#   要換版本：下載新的原始碼 → `uv build --wheel --python 3.12` → 換掉檔案與這一行 → `uv lock`。
+ctc-forced-aligner = { path = "wheels/ctc_forced_aligner-0.3.0-cp312-cp312-win_amd64.whl" }
+torch = [
+    { index = "pytorch-cu124", group = "cuda" },
+    { index = "pytorch-cpu", group = "cpu" },
+]
+torchaudio = [
+    { index = "pytorch-cu124", group = "cuda" },
+    { index = "pytorch-cpu", group = "cpu" },
+]
