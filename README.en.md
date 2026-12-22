@@ -1,4 +1,4 @@
-# KTV Video Maker
+# KTV-Studio | KTV Video Maker
 
 [繁體中文](README.md) | **English**
 
@@ -17,7 +17,7 @@ It is not an online service and needs no account. Apart from looking up lyrics a
 | ⚡ **Mode 1**: Fast dual-track (no subtitles burned in) | ✅ **Available** |
 | 🎤 **Mode 2**: Full karaoke with word-by-word lyrics | ✅ **Available** |
 | 🖥️ **Web UI** | ✅ **Available** (five pages: Make / Style / Lyric timeline / Batch queue / Settings) |
-| 🔗 **Online video links** | ✅ **Available** (needs `yt-dlp`) |
+| 🔗 **Online video links** | ✅ **Available** (install `yt-dlp` with one click in Settings) |
 
 Mode 1 passed a listening test: switching between the two tracks gives **no audible volume jump**.
 Mode 2 works with video sources and with **audio-only sources** (a background is built from the album cover automatically).
