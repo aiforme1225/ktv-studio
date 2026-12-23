@@ -35,6 +35,9 @@ from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from app.core import fetch_progress  # noqa: E402
+
 BIN = ROOT / "tools" / "bin"
 
 VERSION = "7.1.1"
@@ -60,15 +63,13 @@ def main() -> int:
         req = urllib.request.Request(URL, headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=120) as r, z.open("wb") as f:
             total = int(r.headers.get("Content-Length") or 0)
-            got, last = 0, -1
+            got = 0
             while chunk := r.read(1 << 20):
                 f.write(chunk)
                 h.update(chunk)
                 got += len(chunk)
-                pct = got * 100 // total if total else 0
-                if pct // 10 != last:          # 每 10% 印一行（環境檢查的進度框逐行顯示）
-                    last = pct // 10
-                    print(f"  {pct}%（{got / 1e6:.0f} MB）", flush=True)
+                if total:                      # 設定頁的進度條（app/core/fetch_progress.py）
+                    fetch_progress.report(got / 1e6, total / 1e6, "MB")
         if h.hexdigest() != SHA256:
             print(f"[X] 檔案內容和記錄的不一樣（sha256 {h.hexdigest()}），不安裝。")
             return 1

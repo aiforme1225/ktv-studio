@@ -76,6 +76,53 @@ def photo_path(region: str, entry: dict[str, Any]) -> Path:
     return SCENERY_DIR / region / entry["file"]
 
 
+# ── 照片是不是清單上那一張（2026-12-23）────────────────────────────────────
+# ★不能只比 sha256★ 清單下載的多半是 Commons 的 3840 寬縮圖，而 Commons 會重新產生縮圖：
+#   實際遇到 2 張畫面逐像素相同、檔案少了約 50 bytes，sha256 就不符 —— 使用者按幾次「再試」都不會成功，
+#   而且會隨時間越來越多張。所以 sha256 不符時再比「畫面指紋」：同一張就收，真的被換掉才不收。
+# 門檻由 scripts/measure_scenery_look.py 量出來（同一張重壓 vs. 任兩張不同的照片）。
+LOOK_MAX = 4.0           # 401 張實測：同一張重壓最多差 2.3，不同的兩張最少差 9.8
+
+
+def look_hash(src: Any) -> str:
+    """畫面指紋：縮成 8×8 灰階的 64 個亮度（128 個十六進位字）。
+    src 是路徑或檔案物件。讀不出來（壞檔、下載不完整）會丟例外。
+    （試過只記「比右邊亮還是暗」的 dHash：天空這種平的地方一點雜訊就翻，同一張最多差 30、
+    不同的最少差 47，間隔太小，改記亮度。）"""
+    from PIL import Image  # noqa: PLC0415
+
+    with Image.open(src) as im:
+        im.draft("L", (512, 512))          # JPEG 直接以小尺寸解碼，4K 的照片也很快
+        return im.convert("L").resize((8, 8), Image.Resampling.BOX).tobytes().hex()
+
+
+def look_distance(a: str, b: str) -> float:
+    """兩個指紋的平均亮度差（0 ＝ 一樣，最多 255）。"""
+    x, y = bytes.fromhex(a), bytes.fromhex(b)
+    return sum(abs(p - q) for p, q in zip(x, y, strict=True)) / 64
+
+
+def verify(path: Path, entry: dict[str, Any]) -> bool:
+    """這個檔案是清單上那一張嗎：sha256 相同；或尺寸相同而且畫面指紋夠近。"""
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    if h.hexdigest() == entry["sha256"]:
+        return True
+    if not entry.get("look"):
+        return False
+    from PIL import Image  # noqa: PLC0415
+
+    try:
+        with Image.open(path) as im:
+            if im.size != (entry["width"], entry["height"]):
+                return False
+        return look_distance(look_hash(path), entry["look"]) <= LOOK_MAX
+    except Exception:  # noqa: BLE001 — 不是圖片或檔案不完整
+        return False
+
+
 def available(region: str) -> list[Path]:
     """這一組已下載的照片（依清單順序）。沒下載的略過 —— 不能因為少幾張就壓不出來。"""
     return [p for e in manifest().get(region, []) if (p := photo_path(region, e)).exists()]
@@ -109,6 +156,17 @@ def pick(region: str, duration_s: float, seed: str) -> list[Path]:
         return []
     k = start_index(seed, len(photos))
     return [photos[(k + i) % len(photos)] for i in range(needed(duration_s))]
+
+
+def photo_count(style: str) -> int | None:
+    """這款背景目前有幾張照片；不是風景輪播回 None。
+
+    ★快取要記這個數字★（2026-12-23 使用者回報：照片下載好了，縮圖還是星空）照片還沒下載時畫的是
+    替代的內建背景；檔名不帶張數的話，下載完仍一直沿用那張。縮圖、滑過預覽、樣式設定頁的
+    背景預覽都用它當快取鍵的一部分。
+    """
+    r = region_of(style)
+    return None if r is None else len(available(r))
 
 
 def region_of(style: str) -> str | None:

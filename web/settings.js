@@ -1179,6 +1179,16 @@ async function onUpdateApply () {
 /** 環境檢查某一項的「下載／安裝」（2026-10-17，app/web/installer.py）。
  *  後端在背景跑（一次一件），這裡每秒問一次進度，把最後幾行輸出畫在那一項底下；
  *  好了就重新檢查一次（按鈕會自己消失、變成 ✓）。 */
+/** 正在做的這一項做到哪（後端 st.progress；沒有回報進度的項目回空字串）。
+ *  「123／401 張・340 MB・大約還要 3 分鐘」 */
+function progText (p) {
+  if (!p) return ''
+  const bits = [`${Math.floor(p.done)}／${Math.round(p.total)} ${p.unit}`]
+  if (p.mb != null) bits.push(`${p.mb} MB`)
+  if (p.eta_s) bits.push(p.eta_s < 60 ? '不到 1 分鐘' : `大約還要 ${Math.round(p.eta_s / 60)} 分鐘`)
+  return bits.map(esc).join('・')
+}
+
 let envPoll = null
 async function runEnvAction (id, btn) {
   const li = btn.closest('li')
@@ -1200,7 +1210,8 @@ async function runEnvAction (id, btn) {
   envPoll = setInterval(async () => {
     let st
     try { st = await api('/api/system/install') } catch { return }
-    log.textContent = (st.lines.join('\n') || '…') + `\n（${Math.round(st.elapsed)} 秒）`
+    log.innerHTML = esc(st.lines.join('\n') || '…')
+      + (st.progress ? `\n<span>${progText(st.progress)}</span>` : '') + `\n（${Math.round(st.elapsed)} 秒）`
     log.scrollTop = log.scrollHeight
     if (st.state === 'running') return
     clearInterval(envPoll)
@@ -1280,14 +1291,19 @@ function renderFillRun (st) {
   const done = rows.filter(r => r.s === 'ok' || r.s === 'failed').length
   const now = rows.find(r => r.s === 'now')
   const word = { ok: '✓ 好了', failed: '✗ 沒成功', now: '⏳ 進行中', wait: '等待中' }
+  // ★進度條＝做完的項數＋這一項做到幾成★（2026-12-23）只算項數的話，單獨下載風景照（1 項）
+  //   從頭到尾都是 0%，使用者看不出來有沒有在動
+  const p = now && st.progress
+  const pct = rows.length ? Math.min(100, (done + (p ? p.done / p.total : 0)) / rows.length * 100) : 0
   box.innerHTML = fillLead('全部補齊', '正在依序下載或安裝，好了會自動重新檢查。')
     + '<ul class="fill-list">' + rows.map(r => `<li class="${r.s}"><input type="checkbox" checked disabled aria-hidden="true">`
       + `<span class="t">${esc(r.title)}</span><span class="st">${word[r.s]}</span></li>`).join('') + '</ul>'
     + '<div class="fill-prog">'
     + `<div class="lbl"><b>${now ? `第 ${done + 1}／${rows.length} 項：${esc(now.title)}` : '收尾中…'}</b>`
     + `<span class="hint">已經 ${Math.floor(st.elapsed / 60)} 分 ${Math.round(st.elapsed % 60)} 秒</span></div>`
-    + `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${rows.length}" aria-valuenow="${done}"`
-    + ` aria-label="全部補齊的進度"><i style="width:${rows.length ? (done / rows.length) * 100 : 0}%"></i></div>`
+    + `<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"`
+    + ` aria-label="全部補齊的進度"><i style="width:${pct.toFixed(1)}%"></i></div>`
+    + (p ? `<div class="fill-now">${progText(p)}</div>` : '')
     + `<pre class="fill-log" aria-live="polite">${esc((st.lines || []).join('\n') || '…')}</pre></div>`
     + '<div class="fill-foot"><button type="button" class="btn" disabled>⏳ 進行中…</button>'
     + '<span class="hint">做完會自動重新檢查。其他下載／安裝按鈕暫時不能按。</span></div>'

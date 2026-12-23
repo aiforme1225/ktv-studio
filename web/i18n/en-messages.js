@@ -67,7 +67,7 @@ export default {
   "切換亮／暗主題（{0}）": "Toggle light / dark theme ({0})",
   "（{#} 分鐘的歌壓製約多 {#} 秒）": " (adds about {#} s to render a {#}-minute song)",
   "尚未下載": "Not downloaded",
-  "照片還沒下載（選了會先用內建背景）：uv run python scripts/fetch_scenery.py": "Photos not downloaded yet (the built-in background is used until then): uv run python scripts/fetch_scenery.py",
+  "照片還沒下載（選了會先用內建背景）：到「設定」頁的「環境檢查」下載": "Photos not downloaded yet (the built-in background is used until then): download them under Settings → Environment check",
   "每款背景都用這組顏色（封面本身不變）": "Every background uses these colours (the cover itself is unchanged)",
   "自訂圖片或影片不會疊封面": "Custom images or videos don't get a cover overlay",
   "照片上疊一張正方形封面": "A square cover on top of the photos",

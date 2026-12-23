@@ -874,7 +874,7 @@ export function buildBgCards (styles, grids, scenery = null) {
         : sc.have > 0 ? `<span class="bg-tag bg-count">${sc.have} 張</span>`
           : '<span class="bg-tag bg-count warn">尚未下載</span>'
       if (sc && sc.have === 0) {
-        b.title += '\n照片還沒下載（選了會先用內建背景）：uv run python scripts/fetch_scenery.py'
+        b.title += '\n照片還沒下載（選了會先用內建背景）：到「設定」頁的「環境檢查」下載'
       }
       b.innerHTML = '<img alt="" loading="lazy" decoding="async">'
         + (st.cover_base ? '<span class="bg-tag">取自封面</span>' : '') + scTag

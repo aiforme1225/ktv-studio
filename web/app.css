@@ -2391,6 +2391,7 @@ button.btn.go-wide:not(:disabled)::after {
 .fill-prog .bar { height: 6px; border-radius: var(--r-pill); background: var(--line); overflow: hidden; }
 .fill-prog .bar i { display: block; height: 100%; background: var(--hl);
                     transition: width var(--dur-base) var(--ease-out); }
+.fill-now { margin-top: 4px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .fill-log { margin: var(--sp-2) 0 0; padding: var(--sp-2); font-size: 11px; line-height: 1.5; white-space: pre-wrap;
             overflow-wrap: anywhere; max-height: 7.5em; overflow-y: auto;
             background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); }

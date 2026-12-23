@@ -1368,7 +1368,7 @@ def _footage_key(style: str, show_cover: bool, colors: list[str] | None,
                  extra: Any = None) -> str:
     """快取鍵：凡是會改變畫面的都要在裡面（封面換了檔 → 大小／時間不同 → 重做）。
     `extra`：短片用（「這是短片」與它從第幾秒的音樂畫起），整首底片不帶。"""
-    from app.core import backgrounds  # noqa: PLC0415
+    from app.core import backgrounds, scenery  # noqa: PLC0415
     st = image.stat() if image.exists() else None
     base = (BG_FOOTAGE_VERSION, style, bool(show_cover),
             [c.lower() for c in colors] if colors else None,
@@ -1378,6 +1378,9 @@ def _footage_key(style: str, show_cover: bool, colors: list[str] | None,
     #   已經做好的底片照常沿用（2026-10-12 背景推移、星空閃爍改用次像素平移）
     if style in backgrounds.STYLE_REV:
         base += (("rev", backgrounds.STYLE_REV[style]),)
+    # 風景輪播：照片還沒下載時做的是替代背景，下載後要重做（scenery.photo_count）
+    if (n := scenery.photo_count(style)) is not None:
+        base += (("photos", n),)
     # ★不帶 extra 時鍵要與加這個參數之前一模一樣★ 已經做好的整首底片才不會全部作廢
     return backgrounds._key(base if extra is None else base + (extra,))  # noqa: SLF001
 

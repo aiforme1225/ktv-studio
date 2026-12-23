@@ -561,8 +561,8 @@ def plan(style: str, *, work_dir: Path, image: Path, cover_real: bool,
             i = add_still(still)
             p.graph = f"[{i}:v]setsar=1[vout]"
             p.still = still
-            p.notes.append(f"⚠ {label}的照片還沒下載，暫用內建背景 —— 執行一次 "
-                           f"`uv run python scripts/fetch_scenery.py` 就會有")
+            p.notes.append(f"⚠ {label}的照片還沒下載，暫用內建背景 —— "
+                           "到「設定」頁的「環境檢查」下載後再重壓就會有")
         else:
             pw, ph = tw, th      # 縮放在畫面內做（放大最多 ZOOM），照片鋪滿畫面就好
             # 預覽的暫存資料夾收尾時只刪檔案、不刪子資料夾 → 預覽直接放在 work_dir
@@ -808,10 +808,17 @@ def _draw_sample_cover(dst: Path) -> None:
     im.convert("RGB").save(dst)
 
 
+def _cache_name(style: str, show_cover: bool, colors: Any) -> str:
+    """縮圖與滑過預覽的快取檔名（不含副檔名）。風景輪播多帶「目前有幾張照片」（scenery.photo_count）。"""
+    ck = f"_{_key(colors)}" if colors else ""
+    n = scenery.photo_count(style)
+    return f"{style}_{int(show_cover)}{ck}" + ("" if n is None else f"_n{n}") + f"_v{THUMB_VERSION}"
+
+
 def thumbnail(style: str, show_cover: bool, colors: Any = None) -> Path:
     """樣式的縮圖（範例封面，480×270）。有快取：同一款、同一種開關、同一組配色只做一次。"""
     ck = f"_{_key(colors)}" if colors else ""
-    out = cache_dir() / "縮圖" / f"{style}_{int(show_cover)}{ck}_v{THUMB_VERSION}.jpg"
+    out = cache_dir() / "縮圖" / f"{_cache_name(style, show_cover, colors)}.jpg"
     if out.exists():
         return out
 
@@ -903,7 +910,7 @@ def preview_clip(style: str, show_cover: bool, colors: Any = None) -> Path:
       必須就是成品的動態，否則又是「面板顯示 A、成品是 B」。有快取，只做一次。
     """
     ck = f"_{_key(colors)}" if colors else ""
-    out = cache_dir() / "預覽" / f"{style}_{int(show_cover)}{ck}_v{THUMB_VERSION}.mp4"
+    out = cache_dir() / "預覽" / f"{_cache_name(style, show_cover, colors)}.mp4"
     if out.exists() and out.stat().st_size > 0:
         return out
 

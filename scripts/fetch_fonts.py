@@ -35,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from app.core import fetch_progress  # noqa: E402
 FONTS_DIR = ROOT / "字型"
 LIST_YAML = FONTS_DIR / "字型清單.yaml"
 
@@ -381,11 +383,13 @@ def main(argv: list[str] | None = None) -> int:
             return spec, str(exc), ""
 
     failed: list[str] = []
+    fetch_progress.report(0, len(targets), "支", force=True)
     with ThreadPoolExecutor(max_workers=2) as ex:
-        for spec, err, msg in ex.map(_one, targets):
-            print(f"→ {spec.key}（{spec.note}）")
+        for i, (spec, err, msg) in enumerate(ex.map(_one, targets), 1):
+            fetch_progress.report(i, len(targets), "支", force=True)
+            print(f"→ {spec.key}（{spec.note}）", flush=True)
             if err:
-                print(f"   [X] {err}")
+                print(f"   [X] {err}", flush=True)
                 failed.append(spec.key)
             else:
                 print(f"   {msg}", flush=True)

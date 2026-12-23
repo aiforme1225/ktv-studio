@@ -285,8 +285,10 @@ async def list_backgrounds() -> dict[str, Any]:
     # 照片不進 git，另一台電腦沒跑 fetch_scenery.py 時選了會退回內建背景，先讓人看得到
     sc = {r: {"have": len(scenery.available(r)), "total": len(lst)}
           for r, lst in scenery.manifest().items()}
-    # version 帶進縮圖網址：縮圖有一天的瀏覽器快取，畫法改版時網址要跟著變
-    return {"styles": STYLES, "default": DEFAULT_STYLE, "version": THUMB_VERSION,
+    # version 帶進縮圖網址：縮圖有一天的瀏覽器快取，畫法改版時網址要跟著變；
+    #   風景照下載了幾張也算在內（2026-12-23：下載完縮圖還是瀏覽器記住的替代背景）
+    version = f"{THUMB_VERSION}-{sum(x['have'] for x in sc.values())}"
+    return {"styles": STYLES, "default": DEFAULT_STYLE, "version": version,
             "palettes": PALETTES, "scenery": sc}
 
 

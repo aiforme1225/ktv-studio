@@ -210,8 +210,14 @@ def check_scenery() -> dict[str, Any]:
 
     try:
         have = sum(len(scenery.available(r)) for r in scenery.REGIONS)
+        total = sum(len(lst) for lst in scenery.manifest().values())
     except Exception:  # noqa: BLE001
-        have = 0
+        have = total = 0
+    # ★下載到一半（關掉程式、斷線）要給按鈕補齊★ 原本有一張就算好了，剩下的沒地方按。
+    #   少個幾張不算：Commons 上被換掉或刪除的照片補不回來，一直提醒沒有用
+    if 0 < have < total * 0.9:
+        return _item("scenery", "info", f"世界風景照只下載了一部分（{have}／{total} 張）",
+                     "再按一次會接著下載剩下的；不補也能用已經有的這些。", "", action="scenery")
     if have:
         return _item("scenery", "ok", f"世界風景照與台灣風景（{have} 張）")
     return _item("scenery", "info", "世界風景照還沒下載（選配）",

@@ -11,7 +11,7 @@ export default {
   "產生背景循環「{0}」失敗：{1}": "Couldn't make the “{0}” background loop: {1}",
   "{0}（{1} 秒一次、幅度 {2}，暗角已烘進靜態圖）": "{0} (every {1} s, amount {2}, vignette baked into the still)",
   "不顯示專輯封面：畫面不含任何封面的圖案，背景改用內建預設背景": "Album cover hidden: no cover art anywhere; the built-in default background is used",
-  "⚠ {0}的照片還沒下載，暫用內建背景 —— 執行一次 `uv run python scripts/fetch_scenery.py` 就會有": "⚠ The {0} photos aren't downloaded yet, so the built-in background is used — run `uv run python scripts/fetch_scenery.py` once to get them",
+  "⚠ {0}的照片還沒下載，暫用內建背景 —— 到「設定」頁的「環境檢查」下載後再重壓就會有": "⚠ The {0} photos aren't downloaded yet, so the built-in background is used — download them under Settings → Environment check, then re-render",
   "{0}：{1} 張、每張 {2} 秒（這組共 {3} 張，從第 {4} 張開始）": "{0}: {1} photos, {2} s each ({3} in this set, starting at #{4})",
   "背景配色：自訂（": "Background colours: custom (",
   "產生背景預覽「{0}」失敗：{1}": "Couldn't make the “{0}” background preview: {1}",

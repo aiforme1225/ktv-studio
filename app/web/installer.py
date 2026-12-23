@@ -29,7 +29,7 @@ import time
 from collections import deque
 from typing import Any
 
-from app.core import config
+from app.core import config, fetch_progress
 
 ROOT = config.ROOT
 PY = sys.executable
@@ -145,7 +145,8 @@ def refresh_path() -> None:
 #   單顆按鈕就是只有一件的佇列 —— 兩種按法走同一條路。
 _lock = threading.Lock()
 _job: dict[str, Any] = {"id": None, "state": "idle", "lines": deque(maxlen=200), "rc": None,
-                        "started": None, "ended": None, "queue": [], "results": {}, "order": []}
+                        "started": None, "ended": None, "queue": [], "results": {}, "order": [],
+                        "progress": None}    # 這一項做到哪（fetch_progress.parse 的 dict；沒有回報的項目是 None）
 
 
 def _pump(proc: subprocess.Popen, sink) -> int:
@@ -170,12 +171,24 @@ def _pump(proc: subprocess.Popen, sink) -> int:
 
 def _run_one(action_id: str) -> int:
     lines: deque = _job["lines"]
+    _job["progress"] = None
+
+    def sink(line: str) -> None:
+        # 進度行收走變成進度條，不進訊息框（不然 200 行很快就被進度洗掉，看不到真正的訊息）
+        p = fetch_progress.parse(line)
+        if p:
+            _job["progress"] = p
+        elif not line.startswith(fetch_progress.MARK):
+            lines.append(line)
+
     lines.append(f"── {ACTIONS[action_id].get('title', action_id)} ──")
     try:
-        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+        env = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1",
+               "PYTHONUNBUFFERED": "1",      # 接到管線時 print 會卡在緩衝區，跑完才看得到
+               "KTV_PROGRESS": "1"}
         proc = subprocess.Popen(command(action_id), cwd=ROOT, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env)
-        rc = _pump(proc, lines.append)
+        rc = _pump(proc, sink)
     except FileNotFoundError as exc:
         lines.append(f"找不到程式：{exc}")
         rc = -1
@@ -189,7 +202,8 @@ def _worker() -> None:
         with _lock:
             if not _job["queue"]:
                 bad = [k for k, v in _job["results"].items() if v != "ok"]
-                _job.update(state="failed" if bad else "done", rc=1 if bad else 0, ended=time.time(), id=None)
+                _job.update(state="failed" if bad else "done", rc=1 if bad else 0, ended=time.time(), id=None,
+                            progress=None)
                 return
             aid = _job["queue"].pop(0)
             _job["id"] = aid
@@ -207,7 +221,7 @@ def start_batch(action_ids: list[str]) -> dict[str, Any]:
         if _job["state"] == "running":
             raise InstallError("另一個項目正在下載／安裝，等它好了再按。")
         _job.update(state="running", rc=None, started=time.time(), ended=None, queue=ids[:], results={},
-                    order=ids[:])
+                    order=ids[:], progress=None)
         _job["lines"].clear()
     threading.Thread(target=_worker, daemon=True, name="install-batch").start()
     return status()
@@ -225,7 +239,7 @@ def status(full: bool = False) -> dict[str, Any]:
     """目前這一批的進度。order＋titles 讓設定頁重新打開時也畫得出「第幾／共幾項」；
     full＝整段輸出（「看完整訊息」，最多 200 行），平常只回最後 12 行。"""
     with _lock:
-        return {"id": _job["id"], "state": _job["state"], "rc": _job["rc"],
+        return {"id": _job["id"], "state": _job["state"], "rc": _job["rc"], "progress": _job["progress"],
                 "queue": list(_job["queue"]), "results": dict(_job["results"]), "order": list(_job["order"]),
                 "titles": {a: ACTIONS[a].get("title", a) for a in _job["order"] if a in ACTIONS},
                 "lines": list(_job["lines"]) if full else list(_job["lines"])[-12:],
